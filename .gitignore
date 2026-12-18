@@ -6,6 +6,14 @@
 /artifacts/
 /.runtime/
 /tools/remote/
+/private/
+/local/
+/scratch/
+/work/
+/.venv/
+/venv/
+/.idea/
+/.vscode/
 /results/*
 !/results/benchmarks/
 /results/benchmarks/*
@@ -31,3 +39,16 @@ id_ed25519
 .netrc
 auth.json
 credentials.json
+
+# Local overrides, editor state, and re-creatable logs
+*.local
+*.local.*
+*.override
+*.override.*
+*.secret
+*.secret.*
+*.log
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
