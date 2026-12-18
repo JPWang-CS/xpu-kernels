@@ -6,6 +6,8 @@
 /artifacts/
 /.runtime/
 /tools/remote/
+/projects/
+/subprojects/
 /private/
 /local/
 /scratch/
