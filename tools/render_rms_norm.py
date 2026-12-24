@@ -1,39 +1,26 @@
-"""Render the CANN-contract RMSNorm table from repeated device Event records."""
+"""Render the CANN-contract RMSNorm table from msprof kernel samples."""
 from __future__ import annotations
 
 import argparse
 import json
-import statistics
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def measurements():
-    path = ROOT / "results/benchmarks/rmsnorm-npu-cann.jsonl"
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    from xpu_kernels.bench import validate_benchmark_record
-    for row in rows:
-        validate_benchmark_record(row)
-        if row["dtype"] != "bfloat16" or row["shape"][1] != 20480:
-            raise ValueError("unexpected RMSNorm workload")
-        if row["output_allocation"]["strategy"] != "operator_allocates_y_rstd_per_call":
-            raise ValueError("native and optimized must allocate Y/rstd per call")
-        if row["correctness"]["status"] != "PASS" or row["schema_version"] != 5:
-            raise ValueError("RMSNorm requires accepted current-contract measurements")
-        if (row["warmup_iterations"], row["batches"], row["iterations_per_batch"]) != (20, 7, 100):
-            raise ValueError("inconsistent RMSNorm sample settings")
-    if len(rows) != 8:
-        raise ValueError("RMSNorm requires two shapes, two implementations, and two rounds")
+    from homepage_catalog import select_best
+    path = ROOT / "results/benchmarks/rms_norm-msprof.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    if len(rows) != 4 or any(len(r["samples_us"]) != 20 or r["warmup_iterations"] != 20 for r in rows):
+        raise ValueError("Expected two paired shapes with 20 kernel samples per implementation")
     results = []
     for m in (2048, 4096):
-        times = {}
-        for implementation in ("native", "optimized"):
-            selected = [r for r in rows if r["shape"] == [m, 20480] and r["implementation"] == implementation]
-            if len(selected) != 2 or any(len(r["latency_ms_samples"]) != 7 for r in selected):
-                raise ValueError("each shape/implementation requires fourteen batch means")
-            times[implementation] = statistics.median(value * 1000 for r in selected for value in r["latency_ms_samples"])
-        results.append({"shape": [m, 20480], "latency_us": [times["native"], times["optimized"]]})
+        entry = dict(api="rms_norm", dtype="bfloat16", shape=[m, 20480], candidates=["optimized"])
+        result = select_best(entry, rows)
+        if result["winner"] != "optimized":
+            raise ValueError("RMSNorm chart expects an optimized winner")
+        results.append({"shape": entry["shape"], "latency_us": result["latency_us"]})
     return results
 
 
@@ -52,11 +39,7 @@ def render():
     text += """
 ## 测量条件
 
-同一物理卡、连续输入、`eps=1e-5`。每个 shape、每种实现测量两轮；每轮预热 20 次，随后采集 7 批，每批调用 100 次。表中数值为两轮共 14 个批均值的中位数。两种实现均在每次调用中分配 BF16 `Y` 与 FP32 `rstd`，使用同一框架 stream；公开接口返回 `Y`。
-
-Event 测量设备 stream 上的调用区间，其中可能包含 CPU 提交间隙。官方 profiler 的内核时间单独用于分析。
-
-环境为 PyTorch 2.9.0+cpu、torch_npu 2.9.0.post7.dev20260817、CANN 9.2.0 B096。原生采集命中 `RmsNorm_normal_all_bf16_high_performance_2001`；该批记录的优化内核名为 `xpu_rms_norm_cann`，当前统一入口为 `rms_norm`。
+原生与优化实现使用同一份输入，分别对照参考输出。各预热 20 次，随后取 20 次 msprof `Task Duration(us)` 的中位数。采集到的内核分别为 `RmsNorm` 和 `rms_norm`。
 
 ## 数值与适用范围
 
@@ -67,12 +50,10 @@ Event 测量设备 stream 上的调用区间，其中可能包含 CPU 提交间�
 ## 复现
 
 ```bash
-python -m xpu_kernels.cli bench --device npu --native-reference \\
-  --implementations optimized --shapes 2048x20480,4096x20480 \\
-  --dtypes bfloat16 --warmup 20 --batches 7 --iterations-per-batch 100
+python -m xpu_kernels.profile_matrix --operator rms_norm --output runs/profile/rms_norm
 ```
 
-[逐批性能记录](../../results/benchmarks/rmsnorm-npu-cann.jsonl) · [精度检查结果](data/rmsnorm-cann-precision21.json) · [测量方法](../benchmarking.md)
+[内核样本](../../results/benchmarks/rms_norm-msprof.jsonl) · [精度检查结果](data/rmsnorm-cann-precision21.json) · [测量方法](../benchmarking.md)
 """
     return text
 

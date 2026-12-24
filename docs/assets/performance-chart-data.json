@@ -26,7 +26,7 @@
   "sources": [
     "results/benchmarks/mhc-post-backward-msprof.jsonl",
     "results/benchmarks/mhc-post-backward-gpu-ncu.jsonl",
-    "results/benchmarks/rmsnorm-npu-cann.jsonl",
+    "results/benchmarks/rms_norm-msprof.jsonl",
     "results/benchmarks/moe-fixed-capacity-historical.jsonl"
   ],
   "charts": [
@@ -111,7 +111,7 @@
       "lower_is_better": true,
       "id": "rmsnorm",
       "title": "RMSNorm",
-      "method": "BF16 · Event call time · μs",
+      "method": "BF16 · Kernel time · μs",
       "series": [
         {
           "implementation": "native",
@@ -131,8 +131,8 @@
             20480
           ],
           "latency_us": [
-            83.16225051879883,
-            48.53065490722656
+            82.8875,
+            51.2725
           ]
         },
         {
@@ -141,8 +141,8 @@
             20480
           ],
           "latency_us": [
-            203.16235542297363,
-            106.03671550750732
+            202.71749999999997,
+            106.307
           ]
         }
       ]
@@ -207,8 +207,9 @@
     },
     {
       "id": "featured",
-      "title": "典型形状下的单算子耗时",
-      "method": "950DT · BF16 · Event   /   950DT · BF16 · Kernel",
+      "title": "Ascend 950DT · BF16",
+      "layout": "horizontal-v1",
+      "method": "950DT · BF16 · Kernel",
       "series": [
         {
           "label": "原生基线",
@@ -221,16 +222,18 @@
       ],
       "cases": [
         {
-          "case_label": "RMSNorm · 2048×20480 · Event",
-          "scope": "950DT · BF16 · Event",
+          "case_label": "RMSNorm",
+          "shape_label": "2048×20480",
+          "scope": "950DT · BF16 · Kernel",
           "winner": "optimized",
           "latency_us": [
-            83.16225051879883,
-            48.53065490722656
+            82.8875,
+            51.2725
           ]
         },
         {
-          "case_label": "mHC Post Backward · 2048×4×6144 · Kernel",
+          "case_label": "mHC Post Backward",
+          "shape_label": "2048×4×6144",
           "scope": "950DT · BF16 · Kernel",
           "winner": "optimized",
           "latency_us": [

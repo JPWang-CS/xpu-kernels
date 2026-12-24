@@ -143,7 +143,7 @@ $$
 
 对 2048×20480，读两遍 X、写一遍 Y 对应 240 MiB，保留 X 后对应 160 MiB；4096×20480 则由 480 MiB 降到 320 MiB。这是程序请求的数据量估算，实际 HBM 流量还取决于缓存。
 
-只按这部分流量比较，比值为 1.5。实测的完整实现同时包含 rstd 打包、预取和 Y 缓冲调整，收益应结合这些改动一起解释。下面的 Event 结果衡量整次调用，设备流水用于观察搬运、计算及等待的分布。
+只按这部分流量比较，比值为 1.5。实测的完整实现同时包含 rstd 打包、预取和 Y 缓冲调整，收益应结合这些改动一起解释。下面的 msprof 结果衡量设备内核，设备流水用于观察搬运、计算及等待的分布。
 
 ## 归约精度决定哪些方案保留
 
@@ -155,7 +155,7 @@ gamma 预转为 FP32 会额外占用 40 KiB UB，整行 FP32 X 则额外占用 8
 
 ## 实测结果
 
-![RMSNorm 原生与优化的同条件 Event 计时](../../assets/benchmark-rmsnorm.png)
+![RMSNorm 原生与优化的同条件内核耗时](../../assets/benchmark-rmsnorm.png)
 
 <!-- BEGIN measured-performance -->
 
@@ -163,16 +163,12 @@ gamma 预转为 FP32 会额外占用 40 KiB UB，整行 FP32 X 则额外占用 8
 
 | Shape | 原生 | 优化 | 加速比 |
 |---|---:|---:|---:|
-| 2048 × 20480 | 83.16 | 48.53 | 1.71× |
-| 4096 × 20480 | 203.16 | 106.04 | 1.92× |
+| 2048 × 20480 | 82.89 | 51.27 | 1.62× |
+| 4096 × 20480 | 202.72 | 106.31 | 1.91× |
 
 ### 测量条件
 
-同一物理卡、连续输入、`eps=1e-5`。每个 shape、每种实现测量两轮；每轮预热 20 次，随后采集 7 批，每批调用 100 次。表中数值为两轮共 14 个批均值的中位数。两种实现均在每次调用中分配 BF16 `Y` 与 FP32 `rstd`，使用同一框架 stream；公开接口返回 `Y`。
-
-Event 测量设备 stream 上的调用区间，其中可能包含 CPU 提交间隙。官方 profiler 的内核时间单独用于分析。
-
-环境为 PyTorch 2.9.0+cpu、torch_npu 2.9.0.post7.dev20260817、CANN 9.2.0 B096。原生采集命中 `RmsNorm_normal_all_bf16_high_performance_2001`；该批记录的优化内核名为 `xpu_rms_norm_cann`，当前统一入口为 `rms_norm`。
+原生与优化实现使用同一份输入，分别对照参考输出。各预热 20 次，随后取 20 次 msprof `Task Duration(us)` 的中位数。采集到的内核分别为 `RmsNorm` 和 `rms_norm`。
 
 ### 数值与适用范围
 
@@ -183,11 +179,9 @@ Event 测量设备 stream 上的调用区间，其中可能包含 CPU 提交间�
 ### 复现
 
 ```bash
-python -m xpu_kernels.cli bench --device npu --native-reference \
-  --implementations optimized --shapes 2048x20480,4096x20480 \
-  --dtypes bfloat16 --warmup 20 --batches 7 --iterations-per-batch 100
+python -m xpu_kernels.profile_matrix --operator rms_norm --output runs/profile/rms_norm
 ```
 
-[逐批性能记录](../../../results/benchmarks/rmsnorm-npu-cann.jsonl) · [精度检查结果](../../performance/data/rmsnorm-cann-precision21.json) · [测量方法](../../benchmarking.md)
+[内核样本](../../../results/benchmarks/rms_norm-msprof.jsonl) · [精度检查结果](../../performance/data/rmsnorm-cann-precision21.json) · [测量方法](../../benchmarking.md)
 
 <!-- END measured-performance -->

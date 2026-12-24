@@ -1,18 +1,18 @@
 # Homepage structure and charts
 
-Lead with measured comparisons, then absolute Event medians for verified fixed cases without a baseline. Follow with APIs grouped by family and target device and a quick start. Each API appears once in the directory. Only measured APIs enter the performance section. The complete operator index also lists pending APIs. The homepage includes a shared figure with at most two featured operators. Use tools/operator_catalog.json for the representative shape and eligible implementations. Keep the lowest median under matched conditions. Retain the full figures on the operator pages. The artwork and chart renderers keep product identity separate from measured values. All chart values come from benchmark JSONL records; the source data remains unchanged during rendering.
+Lead with measured comparisons, then absolute msprof kernel medians for verified fixed cases without a baseline. Follow with APIs grouped by family and target device and a quick start. Each API appears once in the directory. Only measured APIs enter the performance section. The complete operator index also lists pending APIs. The homepage includes a shared figure with at most two featured operators. Use tools/operator_catalog.json for the representative shape and eligible implementations. Keep the lowest median under matched conditions. Retain the full figures on the operator pages. The artwork and chart renderers keep product identity separate from measured values. All chart values come from benchmark JSONL records; the source data remains unchanged during rendering.
 
 ## Performance figures
 
 ### RMSNorm
 
-`docs/assets/benchmark-rmsnorm.png` compares CANN native and optimized RMSNorm on Ascend 950DT. It reports per-call Event latency for BF16 2048×20480 and 4096×20480; both implementations allocate Y/rstd per call. The current figure uses accepted current-contract measurements. Historical GPU comparisons remain in the detailed performance documents under their original numerical convention.
+`docs/assets/benchmark-rmsnorm.png` compares CANN native and optimized RMSNorm on Ascend 950DT. It reports msprof kernel latency for BF16 2048×20480 and 4096×20480; both implementations allocate Y/rstd per call. The current figure uses accepted current-contract measurements. Historical GPU comparisons remain in the detailed performance documents under their original numerical convention.
 
 ### mHC Post Backward
 
 `docs/assets/benchmark-mhc.png` compares NPU CANN native and xpu-kernels optimized kernel duration with GPU TileLang kernel duration. NPU values use msprof `Task Duration(us)`; GPU values use Nsight Compute `gpu__time_duration.sum`. The charts use the same four shapes, dtype and input distribution on each device, with independently generated device inputs.
 
-All figures use the same Python/Matplotlib renderer and `STYLE` configuration: identical fonts, colors, panel widths, two-column layout, zero-based linear axes, units, legends and two-decimal labels. RMSNorm has two shape panels and mHC has four; additional panels extend the figure vertically. Each panel has its own scale, stated in the footer. Event call intervals and kernel durations are labeled separately. Exact values and style are saved in `docs/assets/performance-chart-data.json` and each PNG's metadata. The renderer's `--check` mode verifies both against current records. New operators add data definitions and reuse this same plotting function.
+The README pairs two horizontal charts on a dark background. Each panel has its own zero-based scale. The detail pages show shape panels in two columns. Both layouts come from `tools/render_homepage_charts.py`. Run its `--check` mode to verify the chart data and PNG metadata.
 
 ### Fixed-capacity MoE path
 
@@ -25,13 +25,11 @@ The chart shows whole-model device execution intervals; individual-kernel and
 migrated JIT measurements use their own records. The full validation record
 stays in the operator design document.
 
-The shared renderer supports chart-specific units and labels while retaining
-one style. `tools/render_native_comparisons.py:homepage` also includes this chart,
-so `render_homepage_performance.py` preserves it during future README updates.
+Keep this historical chart off the README. Use the three independent 950DT traces for the MoE rows.
 
 ## Reading order and references
 
-The README keeps implementation-language details in the operator guides and presents each operator by its purpose and usage. Performance summaries follow the operator descriptions, with installation and measurement steps linked from the reproduction section.
+The README presents a featured comparison and one row per measured API. The expandable matrix contains every measured shape, with separate columns for GPU results. Follow with the API directory and quick start.
 
 References reviewed:
 

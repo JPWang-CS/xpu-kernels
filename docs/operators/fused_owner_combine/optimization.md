@@ -1,5 +1,17 @@
 # 按 token 加权合并：设计与数据流
 
+<!-- BEGIN kernel-matrix -->
+## Ascend 950DT · BF16
+
+| 输入规模 | 内核耗时中位数 |
+| :--- | ---: |
+| 2×16×8×2560 | 3.45 μs |
+
+固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。
+
+[逐次样本与精度](../../../results/benchmarks/fused_owner_combine-msprof.jsonl) · [复现方法](../../benchmarking.md#ascend-内核采集矩阵)
+<!-- END kernel-matrix -->
+
 原流程先创建 owner 索引，再 gather 两路结果、转 FP32、加权和归约。融合内核让一个 Vector 核处理一个 token，UB 中保留累加器、当前专家向量和乘积。
 
 ```cpp
@@ -44,6 +56,7 @@ AscendC::Add(accUb, accUb, prodUb, h); // then add in slot order
 | 项目 | 状态 |
 |---|---|
 | 8192 / 2048 输出对照 | token 索引 16 出现差异，待排查 |
-| 新 JIT NPU 编译、运行与图模式 | 待验证 |
+| DeepJIT 编译与单算子运行 | 950DT 固定输入通过 |
+| 图模式 | 待验证 |
 | 精度标准 2.1 与 GPU 双标杆 | 待验证 |
 | CPU 参考测试、wheel 打包与资源检查 | 通过 |

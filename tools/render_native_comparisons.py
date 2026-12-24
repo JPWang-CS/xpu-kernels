@@ -85,25 +85,47 @@ def homepage(snapshot=None):
                              f"[{entry['summary']}]({doc}/optimization.md) | {entry.get('device', '—')} |")
     sections = ['<a id="benchmarks"></a>', "## 性能实测"]
     measured = [entry for entry in entries if "result" in entry]
+    standalone = [entry for entry in entries if "absolute_us" in entry]
+    total = sum(len(entry.get("matrix", [])) for entry in entries)
+    if total:
+        sections.append(f"**Ascend 950DT**　/　{len(measured)+len(standalone)} 个算子　/　"
+                        f"{total} 组输入　/　msprof 内核耗时中位数，越低越快")
     if any(e.get("featured") for e in measured):
-        sections.append("![Ascend 950DT 上的 RMSNorm 与 mHC Post Backward 耗时对比](docs/assets/benchmark-featured.png)")
-    if measured:
-        sections.extend([overview(measured, [entry["api"] for entry in measured]),
-                         "Event 记录流上一次调用的耗时，Kernel 仅统计设备内核。"
-                         "加速比按同一行的耗时中位数计算。[复现方法](docs/benchmarking.md)"])
-    standalone = [item for item in entries if "absolute_us" in item]
-    if standalone:
-        table = ["| 算子 | 输入规模 | 数据类型 | Event 中位数 |",
-                 "| :--- | :--- | :--- | ---: |"]
-        for item in standalone:
-            shape = item.get("workload") or "×".join(map(str, item["shape"]))
-            table.append(f"| [{item['title']}](results/benchmarks/{item['source']}) | {shape} "
-                         f"| {item['scope']} | **{item['absolute_us']:.2f} μs** |")
-        sections.extend(["### Ascend 950DT · DeepJIT 单次调用", "\n".join(table),
-                         "固定输入通过数值检查后预热 20 次，再测 10 批，每批 50 次。"
-                         "点击算子名查看原始样本和误差。这些用例仅报告绝对延迟。"])
+        sections.append("![原生与 XPU 内核耗时，各面板独立刻度](docs/assets/benchmark-featured.png)")
+    if measured or standalone:
+        verified = measured + standalone
+        sections.append(overview(verified, [item["api"] for item in verified]))
+    if total:
+        sections.append("箭头表示原生 → 最优实现。Muon 计入必要的转置内核。"
+                        "K 为记忆向量宽度，N 为输出宽度，E 为专家数。[测量方法](docs/benchmarking.md#ascend-内核采集矩阵)")
+        gpu_count = sum(len(e.get("gpu", {})) for e in entries)
+        suffix = f" · NVIDIA L20X {gpu_count} 组" if gpu_count else ""
+        sections.append(f"<details>\n<summary><b>展开全部输入</b> · Ascend 950DT {total} 组{suffix}</summary>")
+        for item in entries:
+            rows = item.get("matrix", [])
+            if not rows:
+                continue
+            gpu = item.get("gpu", {})
+            paired = rows[0][1] is not None
+            extra = " 950DT 原生 | 950DT 最优 | 加速比 |" if paired else " 950DT XPU |"
+            table = [f"**{item['title']}** · {len(rows)} 组输入\n",
+                     "| 输入规模 |" + extra + (" L20X TileLang |" if gpu else ""),
+                     "| :--- |" + " ---: |" * ((3 if paired else 1) + bool(gpu))]
+            for dims, native, us in rows:
+                line = f"| {dims} |"
+                if paired:
+                    line += f" {native:.2f} μs | {us:.2f} μs | {native/us:.2f}× |"
+                else:
+                    line += f" {us:.2f} μs |"
+                if gpu:
+                    line += f" {gpu[dims]:.2f} μs |"
+                table.append(line)
+            if gpu:
+                table.append("\nL20X 数据来自 Nsight Compute。加速比只比较 950DT 上的两种实现。")
+            sections.append("\n".join(table))
+        sections.append("</details>")
     sections.extend(['<a id="operators"></a>', "## 算子目录", "\n".join(directory),
-                     "[所有接口与验证状态](docs/operators/README.md)　·　[测试与性能分析](docs/benchmarking.md)"])
+                     "[接口与验证状态](docs/operators/README.md)　·　[测试与性能分析](docs/benchmarking.md)"])
     return "\n\n".join(sections)
 
 

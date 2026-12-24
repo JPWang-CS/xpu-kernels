@@ -82,13 +82,12 @@ def featured_chart(entries):
         if entry.get("featured"):
             data = entry["result"]
             shape = "×".join(map(str, entry["shape"]))
-            timing = data["timing"].split(" · ")[-1]
-            panels.append({"case_label": f"{entry['title']} · {shape} · {timing}",
+            panels.append({"case_label": entry["title"], "shape_label": shape,
                            "scope": data["timing"], "winner": data["winner"],
                            "latency_us": data["latency_us"]})
     if not panels:
         return None
-    return {"id": "featured", "title": "典型形状下的单算子耗时",
+    return {"id": "featured", "title": "Ascend 950DT · BF16", "layout": "horizontal-v1",
             "method": "   /   ".join(dict.fromkeys(p["scope"] for p in panels)),
             "series": [{"label": "原生基线", "color": COLORS["native"]},
                        {"label": "最优实现", "color": COLORS["optimized"]}],
@@ -114,7 +113,7 @@ def chart_data():
     charts = [{**shared, "id": "mhc", "title": "mHC Post Backward", "method": "BF16 · Kernel time · μs",
                "series": [{"implementation": impl, "label": label, "color": color} for _, impl, label, color in series],
                "cases": cases},
-              {**shared, "id": "rmsnorm", "title": "RMSNorm", "method": "BF16 · Event call time · μs",
+              {**shared, "id": "rmsnorm", "title": "RMSNorm", "method": "BF16 · Kernel time · μs",
                "series": [{"implementation": "native", "label": "NPU 950DT（原生）", "color": COLORS["native"]},
                           {"implementation": "optimized", "label": "NPU 950DT（优化）", "color": COLORS["optimized"]}],
                "cases": measurements()},
@@ -132,10 +131,37 @@ def chart_data():
     if featured:
         charts.append(featured)
     sources = ["mhc-post-backward-msprof.jsonl", "mhc-post-backward-gpu-ncu.jsonl",
-               "rmsnorm-npu-cann.jsonl", "moe-fixed-capacity-historical.jsonl"]
+               "rms_norm-msprof.jsonl", "moe-fixed-capacity-historical.jsonl"]
     sources.extend(e["source"] for e in entries if e.get("featured"))
     return {"schema_version": 5, "style": STYLE,
             "sources": ["results/benchmarks/" + name for name in dict.fromkeys(sources)], "charts": charts}
+
+
+def plot_featured(plt, chart, style):
+    """Zero-based bars on a separate scale per operator."""
+    count = len(chart["cases"])
+    fig = plt.figure(figsize=(7 * count, 2.95), dpi=style["dpi"], facecolor="#081528")
+    for i, case in enumerate(chart["cases"]):
+        ax = fig.add_axes([(i + .048) / count, .09, .904 / count, .84])
+        ax.axis("off")
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        native, optimized = case["latency_us"]
+        accent = ("#42E7DD", "#AC99FF")[i % 2]
+        ax.text(.01, .87, case["case_label"], color="white", weight="bold", size=18)
+        ax.text(.01, .71, case["shape_label"] + "   /   BF16", color="#A9BCD4", size=12)
+        ax.text(.985, .805, f"{native/optimized:.2f}×", color=accent, size=24,
+                weight="bold", ha="right")
+        for y, label, value, color in ((.46, "Native", native, "#7892B0"),
+                                       (.19, "XPU", optimized, accent)):
+            ax.text(.01, y, label, va="center", color="#DAE6F5", size=13)
+            ax.barh(y, .57, left=.18, height=.115, color="#162D46")
+            ax.barh(y, .57 * value / max(native, optimized), left=.18, height=.115, color=color)
+            ax.text(.985, y, f"{value:.2f} μs", color="white", size=13, va="center", ha="right")
+    fig.savefig(ASSETS / "benchmark-featured.png", dpi=style["dpi"], facecolor=fig.get_facecolor(),
+                metadata={"BenchmarkData": json.dumps({"style": style, "chart": chart},
+                                                      ensure_ascii=False, sort_keys=True)})
+    plt.close(fig)
 
 
 def plot(data, font_path=None):
@@ -161,6 +187,9 @@ def plot(data, font_path=None):
     plt.rcParams.update({"font.family": [family, "DejaVu Sans"], "font.size": style["label_size"],
                          "axes.unicode_minus": False})
     for chart in data["charts"]:
+        if chart["id"] == "featured":
+            plot_featured(plt, chart, style)
+            continue
         header_inches = style["header_inches"] + (0.35 if chart.get("note") else 0)
         columns = min(style["columns"], len(chart["cases"]))
         rows = math.ceil(len(chart["cases"]) / columns)

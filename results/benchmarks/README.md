@@ -49,4 +49,8 @@ The homepage converts selected durations to seconds with the shared renderer.
 
 ## DeepJIT 固定输入
 
-文件名为 `<api>-npu.jsonl`，记录类型为 `deepjit_operator_smoke_bench`。每条记录包括输入形状、运行环境、非默认流逐输出误差和 10 批 Event 单次耗时。首页使用 `latency_us_samples` 的中位数。缺少原生对照时不计算加速比。具体输入和验证边界见[各算子说明](../../docs/operators/README.md)。
+文件名为 `<api>-npu.jsonl`，记录类型为 `deepjit_operator_smoke_bench`。每条记录包括输入形状、运行环境、非默认流逐输出误差和 10 批 Event 单次耗时。这些记录仅用于历史调用开销分析。缺少原生对照时不计算加速比。具体输入和验证边界见[各算子说明](../../docs/operators/README.md)。
+
+## Ascend 950DT 内核实测
+
+首页使用 `*-msprof.jsonl`。新增的九项记录包含固定输入的参考误差、内核名、CSV 行号和 20 次测量。Muon 的非方阵用时包括必要的布局变换。mHC Post Backward 沿用已有的 16 组 NPU 与 GPU 记录。详见[采集方法](../../docs/benchmarking.md#ascend-内核采集矩阵)。

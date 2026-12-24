@@ -37,8 +37,7 @@ def _parse_shape(val: Any, ctx: str) -> tuple[int, ...]:
 
 
 ROOT = Path(__file__).resolve().parents[1]
-METHODS = {"msprof Task Duration(us)": "Kernel", "torch.npu.Event.elapsed_time": "Event",
-           "torch.cuda.Event.elapsed_time": "Event", "Nsight Compute gpu__time_duration.sum": "Kernel"}
+METHODS = {"msprof Task Duration(us)": "Kernel"}
 MATCH = ("operator", "shape", "device", "hardware", "dtype", "measurement_method", "torch",
          "runtime", "warmup_iterations", "cache_policy", "clock_control", "measurement_scope",
          "numerical_contract", "execution_mode", "batches", "iterations_per_batch", "h_res")
@@ -73,7 +72,7 @@ def select_best(entry, records):
             raise ValueError(f"{api}: incompatible measurements")
         contract = key
         hardware = row["hardware"]
-        samples = row.get("samples_us") if METHODS[method] == "Kernel" else row.get("latency_ms_samples")
+        samples = row.get("samples_us")
         if not isinstance(samples, list) or not samples or any(
                 type(v) not in (int, float) or not math.isfinite(v) or v <= 0 for v in samples):
             raise ValueError(f"{api}: invalid samples")
@@ -81,8 +80,7 @@ def select_best(entry, records):
     sizes = {tuple(sorted(map(len, rounds))) for rounds in groups.values()}
     if len(sizes) != 1 or () in sizes:
         raise ValueError(f"{api}: incomplete or unequal samples")
-    factor = 1000 if METHODS[method] == "Event" else 1
-    times = {name: median(v * factor for batch in rounds for v in batch) for name, rounds in groups.items()}
+    times = {name: median(v for batch in rounds for v in batch) for name, rounds in groups.items()}
     best = min(times, key=times.get)  # A regression must never displace the native path.
     device = hardware.replace("Ascend950DT_9582", "950DT")
     dtype = {"bfloat16": "BF16", "float16": "FP16"}.get(entry["dtype"], entry["dtype"])
@@ -91,29 +89,33 @@ def select_best(entry, records):
 
 
 def fixed_case_latency(entry, row):
-    """Accept one absolute NPU measurement, never infer a speedup."""
+    """Validate one kernel trace. Wall time and stream timing are not interchangeable."""
     api = entry["api"]
     expected = dict(operator=api, shape=entry["shape"], dtype=entry["dtype"],
-                    record_kind="deepjit_operator_smoke_bench", execution_path="deepjit",
-                    device="npu", measurement_method="torch.npu.Event.elapsed_time",
-                    measurement_scope="device_stream_elapsed_per_call", latency_unit="us",
-                    warmup_iterations=20, batches=10, iterations_per_batch=50)
-    if any(row.get(k) != v for k, v in expected.items()) or "950DT" not in row.get("hardware", ""):
-        raise ValueError(f"{api}: unexpected workload, hardware or timing method")
+                    device="npu", measurement_method="msprof Task Duration(us)",
+                    implementation="optimized", warmup_iterations=20, measured_iterations=20)
+    if any(row.get(k) != v for k, v in expected.items()) or "950DT" not in row["hardware"]:
+        raise ValueError(f"{api}: unexpected kernel workload")
     check = row["correctness"]
-    outputs = check["outputs"]
-    if (check.get("status") != "SMOKE_PASS" or check.get("stream") != "non_default_npu_stream"
-            or not outputs or len(outputs) != len(row["outputs"])
-            or any(o.get("all_finite") is not True for o in outputs)
-            or any(o.get("mismatched_bytes", 0) for o in outputs)):
-        raise ValueError(f"{api}: missing fixed-case accuracy evidence")
-    samples = row["latency_us_samples"]
-    if len(samples) != 10 or not all(math.isfinite(x) and x > 0 for x in samples):
-        raise ValueError(f"{api}: invalid Event samples")
+    if check.get("status") != "PASS" or not check.get("outputs") or not row.get("kernel_name"):
+        raise ValueError(f"{api}: missing accuracy or kernel evidence")
+    samples = row["samples_us"]
+    if len(samples) != 20 or not all(math.isfinite(x) and x > 0 for x in samples):
+        raise ValueError(f"{api}: expected 20 valid kernel samples")
     us = median(samples)
     if not math.isclose(us, row["latency_us_median"]):
         raise ValueError(f"{api}: inconsistent median")
     return us
+
+
+def workload(row):
+    dims = "×".join(map(str, row["shape"]))
+    if row["operator"] in ("engram_mhc", "engram_mhc_backward"):
+        dims += f" · K={row['inputs'][4][-1]}"
+    elif row["operator"] == "grouped_matmul_activation_quant":
+        e, blocks, *_ = row["inputs"][2]
+        dims += f" · N={blocks * 32} · E={e}"
+    return dims
 
 
 def overview(entries, exports, limit=10):
@@ -149,18 +151,45 @@ def catalog():
                 raise ValueError(f"{api}: invalid source")
             with (ROOT / "results/benchmarks" / name).open(encoding="utf-8") as stream:
                 records = [json.loads(line) for line in stream if line.strip()]
-                if entry.get("absolute_only"):
-                    row, = records
-                    entry["absolute_us"] = fixed_case_latency(entry, row)
-                    dims = "×".join(map(str, row["shape"]))
-                    if api in ("engram_mhc", "engram_mhc_backward"):
-                        dims += f" · K={row['inputs'][4]['shape'][-1]}"
-                    elif api == "grouped_matmul_activation_quant":
-                        e, blocks, *_ = row["inputs"][2]["shape"]
-                        dims += f" · N={blocks * 32} · E={e}"
-                    entry["workload"] = dims
-                else:
-                    entry["result"] = select_best(entry, records)
+                if any(r["operator"] != api or r["measurement_method"] not in METHODS for r in records):
+                    raise ValueError(f"{api}: expected only its msprof kernel records")
+                shapes = list(dict.fromkeys(tuple(row["shape"]) for row in records))
+                entry["matrix"] = []
+                for shape in shapes:
+                    sub = dict(entry, shape=list(shape))
+                    rows = [r for r in records if tuple(r["shape"]) == shape]
+                    if entry.get("absolute_only"):
+                        row, = rows
+                        us = fixed_case_latency(sub, row)
+                        entry["matrix"].append((workload(row), None, us))
+                        if list(shape) == entry["shape"]:
+                            entry.update(absolute_us=us, workload=workload(row))
+                    else:
+                        best = select_best(sub, rows)
+                        entry["matrix"].append((workload(rows[0]), *best["latency_us"]))
+                        if list(shape) == entry["shape"]:
+                            entry["result"] = best
+                if tuple(entry["shape"]) not in shapes:
+                    raise ValueError(f"{api}: missing representative input")
+        if "gpu_source" in entry:
+            if entry["gpu_source"] != "mhc-post-backward-gpu-ncu.jsonl" or api != "mhc_post_backward":
+                raise ValueError("unexpected GPU kernel matrix")
+            gpu = {}
+            for line in (ROOT / "results/benchmarks" / entry["gpu_source"]).read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                if (row["operator"] != api or row["hardware"] != "NVIDIA L20X"
+                        or row["measurement_method"] != "Nsight Compute gpu__time_duration.sum"
+                        or row["implementation"] != "tilelang" or row["dtype"] != entry["dtype"]
+                        or row["correctness"]["status"] != "PASS"):
+                    raise ValueError("unmatched GPU kernel record")
+                values = row["samples_us"]
+                dims = workload(row)
+                if dims in gpu or not values or not all(math.isfinite(x) and x > 0 for x in values):
+                    raise ValueError("invalid GPU samples")
+                gpu[dims] = median(values)
+            if set(gpu) != {dims for dims, _, _ in entry["matrix"]}:
+                raise ValueError("GPU and NPU shapes differ")
+            entry["gpu"] = gpu
     render_catalog(entries, exports)
     return entries, exports
 
@@ -171,7 +200,7 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
         raise ValueError("duplicate export")
     rows, seen_apis, featured_count = list(_HEADER), set(), 0
     if measured_only:
-        rows = ["| 算子 | 典型输入 | 设备与计时 | 原生 → 最优 (μs) | 加速比 |",
+        rows = ["| 算子 | 典型输入 | 类型 | 内核耗时 | 输入组数 |",
                 "| :--- | :--- | :--- | ---: | ---: |"]
     for entry in entries:
         if not isinstance(entry, Mapping):
@@ -197,7 +226,7 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
             if featured:
                 raise ValueError("absolute timings cannot be featured as speedups")
             shape_str = "×".join(map(str, entry["shape"]))
-            timing = f"950DT · {entry['scope']} · Event"
+            timing = f"950DT · {entry['scope']} · Kernel"
             latency = f"{entry['absolute_us']:.2f}"
             result = "固定用例通过"
         else:
@@ -215,11 +244,20 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
             raise ValueError("at most 2 featured charts allowed")
         doc = f"{prefix}{api}"
         if measured_only:
-            if "result" not in entry:
-                continue
             title = entry.get("title", api)
-            rows.append(f"| [{title}]({doc}/optimization.md) | {shape_str} | {timing} "
-                        f"| {latency} | **{result}** |")
+            count = len(entry.get("matrix", [])) or 1
+            if "result" in entry:
+                link = f"{doc}/optimization.md"
+                dtype = {"bfloat16": "BF16", "float16": "FP16"}.get(entry.get("dtype"), entry.get("dtype", "—"))
+                value = f"{latency} μs · **{result}**"
+            elif "absolute_us" in entry:
+                link = f"{doc}/optimization.md"
+                shape_str = entry.get("workload", shape_str)
+                dtype = entry["scope"]
+                value = f"**{latency} μs**"
+            else:
+                continue
+            rows.append(f"| [{title}]({link}) | {shape_str} | {dtype} | {value} | {count} |")
             continue
         rows.append(f"| [`{api}`]({doc}/README.md) | [{summary}]({doc}/optimization.md) "
                     f"| {shape_str} | {timing} | {latency} | {result} |")

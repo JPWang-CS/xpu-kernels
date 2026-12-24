@@ -1,5 +1,19 @@
 # Engram mHC 前向的优化设计
 
+<!-- BEGIN kernel-matrix -->
+## Ascend 950DT · BF16
+
+| 输入规模 | 内核耗时中位数 |
+| :--- | ---: |
+| 1024×4×3584 · K=3840 | 407.29 μs |
+| 2048×4×3584 · K=3840 | 846.93 μs |
+| 4096×4×3584 · K=3840 | 1513.88 μs |
+
+固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。
+
+[逐次样本与精度](../../../results/benchmarks/engram_mhc-msprof.jsonl) · [复现方法](../../benchmarking.md#ascend-内核采集矩阵)
+<!-- END kernel-matrix -->
+
 ## 四路共享 Value
 
 先计算 `mixed = h_res.mT @ residual_in + h_post[..., None] * h_out[..., None, :]`。传入 `block_post_gamma` 时沿 4H 归一化。四路分别投影 Key，共享一份 Value。归一化后的 Key 与 Query 做内积并除以 `sqrt(H)`，再经过带符号平方根与 sigmoid 得到门值。用门值缩放 Value，沿 H 归一化后加回残差。RMSNorm 使用 `epsilon=1e-6`。
@@ -10,17 +24,15 @@
 
 使用 1024 个相同 token 和只有第一列非零的 memory，FP64 参考可缩减到一行、一个有效列。此例不覆盖 FP8 精度。
 
-## Ascend 950DT 实测
+## 补充精度记录
 
-首个输入为 `1024×4×3584`，数据类型为 BF16。预热 20 次，随后用 NPU Event 计时 10 批，每批 50 次。单次耗时中位数为 **406.253 μs**，批均值范围为 405.685–406.512 μs。首次编译不计入耗时。
-
-[逐批样本与测试环境](../../../results/benchmarks/engram_mhc-npu.jsonl) · [测量方法](../../benchmarking.md)
+[首组输入的历史记录](../../../results/benchmarks/engram_mhc-npu.jsonl)
 
 | 输出 | 参考类型 | 最大绝对误差 |
 | :--- | :--- | ---: |
 | `y` | float64 | 5.00436e-07 |
 
-表中误差对应计时使用的固定输入。当前没有相同条件下的原生基线。
+表中误差对应首组固定输入。当前没有相同条件下的原生基线。
 
 ### 补充精度检查
 

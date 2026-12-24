@@ -1,5 +1,17 @@
 # 专家结果槽位整理：设计与数据流
 
+<!-- BEGIN kernel-matrix -->
+## Ascend 950DT · BF16
+
+| 输入规模 | 内核耗时中位数 |
+| :--- | ---: |
+| 256×2560 | 3.33 μs |
+
+固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。
+
+[逐次样本与精度](../../../results/benchmarks/fused_send_slots-msprof.jsonl) · [复现方法](../../benchmarking.md#ascend-内核采集矩阵)
+<!-- END kernel-matrix -->
+
 原流程需要局部专家 mask、索引 gather、填零和 reshape。融合实现把它们合成一次读写：每个 Vector 核处理同一 token 的 8 个选择，32 个核覆盖全部 256 个槽位。
 
 ```cpp

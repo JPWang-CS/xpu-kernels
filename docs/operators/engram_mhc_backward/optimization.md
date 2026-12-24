@@ -1,5 +1,18 @@
 # Engram mHC 反向的优化设计
 
+<!-- BEGIN kernel-matrix -->
+## Ascend 950DT · BF16
+
+| 输入规模 | 内核耗时中位数 |
+| :--- | ---: |
+| 256×4×256 · K=256 | 28.04 μs |
+| 512×4×512 · K=512 | 63.77 μs |
+
+固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。
+
+[逐次样本与精度](../../../results/benchmarks/engram_mhc_backward-msprof.jsonl) · [复现方法](../../benchmarking.md#ascend-内核采集矩阵)
+<!-- END kernel-matrix -->
+
 ## 复用训练缓存
 
 先对门控增量的 RMSNorm 求导，再计算投影、门控和两路归一化梯度。将残差旁路的上游梯度加回，按需执行 4H RMSNorm 反向，最后计算 mHC Post 的四项梯度。共享 Value 的梯度需要汇总四路贡献。
@@ -10,11 +23,9 @@
 
 使用 `T=H=K=256` 的 BF16 输入和对应缓存。CPU 参考重新计算 FP64 前向并用自动微分求导，另以中心差分核对残差梯度。
 
-## Ascend 950DT 实测
+## 补充精度记录
 
-首个输入为 `256×4×256`，数据类型为 BF16。预热 20 次，随后用 NPU Event 计时 10 批，每批 50 次。单次耗时中位数为 **62.892 μs**，批均值范围为 62.540–63.563 μs。首次编译不计入耗时。
-
-[逐批样本与测试环境](../../../results/benchmarks/engram_mhc_backward-npu.jsonl) · [测量方法](../../benchmarking.md)
+[首组输入的历史记录](../../../results/benchmarks/engram_mhc_backward-npu.jsonl)
 
 | 输出 | 参考类型 | 最大绝对误差 |
 | :--- | :--- | ---: |
@@ -30,7 +41,7 @@
 | `grad_post_gamma` | float64 | 7.18352e-08 |
 | `grad_block_post_gamma` | float64 | 空张量 |
 
-表中误差对应计时使用的固定输入。当前没有相同条件下的原生基线。
+表中误差对应首组固定输入。当前没有相同条件下的原生基线。
 
 ### 补充精度检查
 

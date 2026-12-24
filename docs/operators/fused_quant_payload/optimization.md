@@ -1,5 +1,17 @@
 # 量化与通信打包：设计与数据流
 
+<!-- BEGIN kernel-matrix -->
+## Ascend 950DT · BF16
+
+| 输入规模 | 内核耗时中位数 |
+| :--- | ---: |
+| 16×2560 | 3.73 μs |
+
+固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。
+
+[逐次样本与精度](../../../results/benchmarks/fused_quant_payload-msprof.jsonl) · [复现方法](../../benchmarking.md#ascend-内核采集矩阵)
+<!-- END kernel-matrix -->
+
 原流程分别执行 mask、行量化和 metadata 拼接，产生多个临时张量。融合内核让一个 Vector 核负责一行，在同一次调用中输出完整 payload。
 
 输入从设备全局内存搬入统一缓冲区（Unified Buffer，UB），Vector 指令计算绝对值和最大值；标量辅助函数修正除法舍入，Vector 指令量化特征。payload 尾部按字节写入 scale、专家编号与有效标志，最后搬回全局内存。

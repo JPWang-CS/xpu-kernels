@@ -22,13 +22,17 @@ class HomepageGenerationTests(unittest.TestCase):
             api = entry["api"]
             performance, directory = block.split('id="operators"', 1)
             self.assertEqual(directory.count(f"[`{api}`]"), 1)
-            self.assertEqual(performance.count(f"/{api}/optimization.md"), int("result" in entry))
+            self.assertEqual(performance.count(f"/{api}/optimization.md"), int("result" in entry or "absolute_us" in entry))
             self.assertIn(f"[`{api}`]", index)
             if "absolute_us" in entry:
-                self.assertEqual(performance.count(f"(results/benchmarks/{entry['source']})"), 1)
+                detail = (ROOT / "docs/operators" / api / "optimization.md").read_text(encoding="utf-8")
+                self.assertIn(entry["source"], detail)
+                for dims, _, value in entry["matrix"]:
+                    self.assertIn(f"| {dims} | {value:.2f} μs |", performance)
                 self.assertIn(f"{entry['absolute_us']:.2f} μs", performance)
             elif "result" not in entry:
                 self.assertNotIn(api, performance)
+        self.assertNotIn("Event", text)
         self.assertNotIn("benchmark-moe.png", block)
         self.assertNotIn("待设备验证", text)
         self.assertNotIn("#moe", text)
@@ -42,20 +46,17 @@ class HomepageGenerationTests(unittest.TestCase):
         entry = dict(api="demo", title="Demo", summary="Fixed case", shape=[16, 128],
                      dtype="bfloat16", source="demo.jsonl", scope="BF16")
         row = dict(operator="demo", shape=entry["shape"], dtype="bfloat16",
-                   record_kind="deepjit_operator_smoke_bench", execution_path="deepjit",
-                   device="npu", hardware="Ascend950DT_9582",
-                   measurement_method="torch.npu.Event.elapsed_time",
-                   measurement_scope="device_stream_elapsed_per_call", latency_unit="us",
-                   warmup_iterations=20, batches=10, iterations_per_batch=50,
-                   outputs=[{}], latency_us_samples=list(range(1, 11)), latency_us_median=5.5,
-                   correctness=dict(status="SMOKE_PASS", stream="non_default_npu_stream",
-                                    outputs=[dict(all_finite=True)]))
+                   implementation="optimized", kernel_name="demo", device="npu",
+                   hardware="Ascend950DT_9582", measurement_method="msprof Task Duration(us)",
+                   warmup_iterations=20, measured_iterations=20,
+                   samples_us=list(range(1, 21)), latency_us_median=10.5,
+                   correctness=dict(status="PASS", outputs=[dict(max_abs_error=0)]))
         entry["absolute_us"] = fixed_case_latency(entry, row)
         page = homepage(([entry], ["demo"]))
-        self.assertIn("5.50 μs", page)
+        self.assertIn("10.50 μs", page)
         self.assertNotIn("加速比", page)
-        for changes in (dict(batches=8), dict(latency_us_median=1), dict(hardware="CPU"),
-                        dict(latency_us_samples=[float("nan")] * 10),
+        for changes in (dict(measured_iterations=8), dict(latency_us_median=1), dict(hardware="CPU"),
+                        dict(samples_us=[float("nan")] * 20),
                         dict(correctness={"status": "FAIL", "outputs": []})):
             with self.assertRaises(ValueError):
                 fixed_case_latency(entry, dict(row, **changes))
@@ -74,7 +75,7 @@ class HomepageGenerationTests(unittest.TestCase):
 
     def test_overflow_preserves_each_api_once(self):
         rows = [dict(api=f"op{i}", shape=[1], summary="demo",
-                     result=dict(timing="Event", winner="fast", latency_us=[3, 2])) for i in range(15)]
+                     result=dict(timing="Kernel", winner="fast", latency_us=[3, 2])) for i in range(15)]
         rows[-1].update(featured=True, title="demo")
         pending = dict(api="future", summary="future", shape=[1], status="pending")
         page = homepage(([pending, *rows], ["future", *[row["api"] for row in rows]]))
@@ -133,8 +134,8 @@ class WinnerTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 select_best(self.entry, self.rows[:2] + [dict(self.rows[2], **change)])
 
-    def test_event_repeats_are_pooled_and_converted_to_us(self):
+    def test_stream_timings_cannot_enter_kernel_table(self):
         rows = [dict(row, measurement_method="torch.npu.Event.elapsed_time",
                      latency_ms_samples=[x / 1000 for x in row["samples_us"]]) for row in self.rows]
-        extra = [dict(row, latency_ms_samples=[0.006] * 3) for row in rows]
-        self.assertEqual(select_best(self.entry, rows + extra)["latency_us"], [8, 6])
+        with self.assertRaises(ValueError):
+            select_best(self.entry, rows)

@@ -29,6 +29,6 @@ python -m xpu_kernels.cli build --backend npu --operator fused_send_slots
 python -m xpu_kernels.cli test --device npu --operator fused_send_slots
 ```
 
-三个内核从原固定容量 MoE 路径迁入，公开接口面向固定 BF16 小批量 NPU 路径。CLI 已接入 `build`、`example` 和 `test`；新入口的 NPU 编译、运行与图模式验证待执行，性能验收待完成。
+三个内核从原固定容量 MoE 路径迁入，公开接口面向固定 BF16 小批量 NPU 路径。CLI 已接入 `build`、`example` 和 `test`；950DT 上的独立内核已通过固定输入对照并采集耗时。图模式和完整通信路径仍需单独验证。
 
 设计、数据流和历史测量见[优化说明](optimization.md)。完整通信与专家计算组合见仓库的 `examples/moe_fixed_capacity.py`，调用方提供预先建立的专用 EP 通信组和专家计算函数。

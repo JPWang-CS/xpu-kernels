@@ -21,7 +21,26 @@ def main():
     index = path.parent / "docs/operators/README.md"
     heading = "# 算子文档\n\n点击算子名查看接口与使用方法，点击功能了解优化设计、完整测量和适用范围。\n\n"
     contents = heading + render_catalog(entries, exports, prefix="") + "\n"
-    for target, old, new in [(path, original, updated), (index, index.read_text(encoding="utf-8"), contents)]:
+    updates = [(path, original, updated), (index, index.read_text(encoding="utf-8"), contents)]
+    for item in entries:
+        if "absolute_us" not in item:
+            continue
+        doc = index.parent / item["api"] / "optimization.md"
+        old = doc.read_text(encoding="utf-8")
+        begin, end = "<!-- BEGIN kernel-matrix -->", "<!-- END kernel-matrix -->"
+        if old.count(begin) != 1 or old.count(end) != 1 or old.index(begin) >= old.index(end):
+            raise ValueError(f"Missing kernel matrix markers in {doc}")
+        lines = [begin, f"## Ascend 950DT · {item['scope']}", "",
+                 "| 输入规模 | 内核耗时中位数 |", "| :--- | ---: |"]
+        for shape, _, us in item["matrix"]:
+            lines.append(f"| {shape} | {us:.2f} μs |")
+        lines.extend(["", "固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。"])
+        if item["api"] == "muon_gram_ns":
+            lines.append("非方阵逐次累加主内核和必要的转置内核，再取中位数。")
+        lines.extend(["", f"[逐次样本与精度](../../../results/benchmarks/{item['source']}) · "
+                      "[复现方法](../../benchmarking.md#ascend-内核采集矩阵)", end])
+        updates.append((doc, old, old.split(begin)[0] + "\n".join(lines) + old.split(end)[1]))
+    for target, old, new in updates:
         if new == old:
             continue
         if args.check:
