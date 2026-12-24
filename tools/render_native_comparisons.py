@@ -73,30 +73,34 @@ def homepage(snapshot=None):
     render_catalog(entries, exports)
     measured = [e for e in entries if "result" in e or "absolute_us" in e]
     total = sum(len(e.get("matrix", [])) for e in measured)
-    sections = ['<a id="benchmarks"></a>', "## Ascend 950DT 性能"]
+    gpu = sum(len(e.get("gpu", {})) for e in measured)
+    sections = ['<a id="benchmarks"></a>']
+    if total:
+        sections.append('<div align="center">\n\n'
+                        f'**{len(measured)} 个算子**　 ·　**{total} 组 Ascend 950DT 实测**　 ·　'
+                        f'**{gpu} 组 NVIDIA L20X 实测**\n\n</div>')
     if any(e.get("featured") for e in measured):
-        sections.append("![RMSNorm 和 mHC Post Backward 与 CANN 原生内核对照](docs/assets/benchmark-featured.png)")
-    sections.append('<a id="operators"></a>')
-    sections.append("### 算子一览")
-    sections.append("点击算子名查看接口，点击倍数查看优化方法。")
+        sections.append("![Ascend 950DT · RMSNorm 和 mHC Post Backward 与 CANN 原生内核对照](docs/assets/benchmark-featured.png)")
+    sections.extend(['<a id="operators"></a>', "## ⚡ Ascend 950DT 性能实测"])
     if measured:
         sections.append(overview(measured, [e["api"] for e in measured]))
     if total:
         for item in measured:
             if item.get("model") and item["api"] == "gemm_syrk":
                 ratios = [base / us for _, base, us in item["matrix"]]
-                sections.append(f"**GEMM SYRK** 在 {len(ratios)} 组模型尺寸上相对 `torch.matmul` "
-                                f"达到 **{min(ratios):.2f}×–{max(ratios):.2f}×**。")
+                sections.append(f"🧮 **GEMM SYRK**　{len(ratios)} 组模型尺寸相对 `torch.matmul` "
+                                f"加速 **{min(ratios):.2f}×–{max(ratios):.2f}×**。")
         slower = [(e["title"], dims, base / us) for e in measured
                   for dims, base, us in e.get("matrix", []) if base and us > base]
         if slower:
-            detail = "、".join(f"{name} `{dims}` 为 {ratio:.2f}×" for name, dims, ratio in slower[:3])
-            sections.append(f"**慢于基线的输入**　{detail}。" if len(slower) <= 3 else
-                            f"**有 {len(slower)} 组输入慢于基线**，其中 {detail}。")
-        sections.append("加速比 = 基线 ÷ 本库。优先对照 CANN 原生算子。无等价接口时，使用同卡单算子拼接。"
-                        "msprof 统计每次调用的内核耗时之和，取中位数，不含主机调度。")
-        sections.append(f"[查看全部 {total} 组输入与 GPU 数据 →](docs/performance/kernel-matrix.md)"
-                        "　·　[对照代码](src/xpu_kernels/_profile_baselines.py)　·　[复现实验](docs/benchmarking.md#同卡配对测量)")
+            detail = "、".join(f"{name} `{dims}` 为 **{ratio:.2f}×**" for name, dims, ratio in slower[:3])
+            sections.append(f"⚠️ **慢于基线**　{detail}。" if len(slower) <= 3 else
+                            f"⚠️ **{len(slower)} 组输入慢于基线**　{detail}。")
+        sections.append("> 任务数按「拼接 → 融合」列出。msprof 取每次调用的内核总耗时中位数。加速比 = 基线 ÷ 本库。")
+        sections.append('<div align="center">\n\n'
+                        f'[📊 **全部 {total} 组输入与 GPU 数据**](docs/performance/kernel-matrix.md)'
+                        '　 ·　 [🧪 **复现实验**](docs/benchmarking.md#同卡配对测量)'
+                        '　 ·　 [🔎 **对照代码**](src/xpu_kernels/_profile_baselines.py)\n\n</div>')
     return "\n\n".join(sections)
 
 

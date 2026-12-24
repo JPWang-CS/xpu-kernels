@@ -144,13 +144,23 @@ def workload(row):
 
 def overview(entries, exports, limit=10):
     """Fold measured rows beyond the default README limit."""
-    table = render_catalog(entries, exports, measured_only=True)
+    render_catalog(entries, exports)
+
+    def part(items):
+        groups = []
+        for label, subset in (
+                ("🔹 对比 CANN 原生算子", [e for e in items if "result" in e and e.get("baseline_label") != "单算子拼接"]),
+                ("🔸 对比单算子拼接", [e for e in items if "result" in e and e.get("baseline_label") == "单算子拼接"]),
+                ("独立耗时", [e for e in items if "absolute_us" in e])):
+            if subset:
+                body = render_catalog(subset, [e["api"] for e in subset], measured_only=True)
+                groups.append(f"### {label}\n\n{body}")
+        return "\n\n".join(groups)
+
     if len(entries) <= limit:
-        return table
+        return part(entries)
     ordered = sorted(entries, key=lambda item: not item.get("featured"))
     visible, extra = ordered[:limit], ordered[limit:]
-    def part(items):
-        return render_catalog(items, [item["api"] for item in items], measured_only=True)
     return (part(visible) + f"\n\n<details>\n<summary>展开其余 {len(extra)} 个算子</summary>\n\n"
             + part(extra) + "\n\n</details>")
 
@@ -217,6 +227,14 @@ def catalog():
                         entry["matrix"].append((workload(rows[0]), *best["latency_us"]))
                         if list(shape) == entry["shape"]:
                             entry.update(result=best, workload=workload(rows[0]))
+                            if entry.get("baseline_label") == "单算子拼接":
+                                counts = []
+                                for name in (entry["baseline"], best["winner"]):
+                                    sizes = {len(r["kernel_sequence"]) for r in rows if r["implementation"] == name}
+                                    if len(sizes) != 1 or 0 in sizes:
+                                        raise ValueError(f"{api}: inconsistent kernel count for {name}")
+                                    counts.append(sizes.pop())
+                                entry["task_counts"] = tuple(counts)
                 if tuple(entry["shape"]) not in shapes:
                     raise ValueError(f"{api}: missing representative input")
         if "gpu_source" in entry:
@@ -248,8 +266,14 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
         raise ValueError("duplicate export")
     rows, seen_apis, featured_count = list(_HEADER), set(), 0
     if measured_only:
-        rows = ["| 算子 | 典型输入 | 对照 | 基线 μs | 本库 μs | 加速比 |",
-                "| :--- | :--- | :--- | ---: | ---: | ---: |"]
+        absolute_only = all("absolute_us" in item and "result" not in item for item in entries)
+        show_tasks = all("task_counts" in item for item in entries)
+        task_header = " 任务数 |" if show_tasks else ""
+        task_align = " :---: |" if show_tasks else ""
+        rows = [f"| 算子 | 加速比 | 典型输入 |{task_header} 基线 → 本库 (μs) |",
+                f"| :--- | ---: | :--- |{task_align} ---: |"]
+        if absolute_only:
+            rows = ["| 算子 | 典型输入 | 本库 (μs) |", "| :--- | :--- | ---: |"]
     for entry in entries:
         if not isinstance(entry, Mapping):
             raise ValueError("invalid entry")
@@ -299,11 +323,16 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
                 shape_str = f"{dtype} · {shape_str}"
             link = f"[{title}]({doc}/README.md)"
             if "result" in entry:
-                label = entry.get("baseline_label", "CANN")
                 ratio = f"[**{result}**]({doc}/optimization.md)"
-                rows.append(f"| {link} | {shape_str} | {label} | {nat_us:.2f} | {opt_us:.2f} | {ratio} |")
+                tasks = ""
+                if show_tasks:
+                    before, after = entry["task_counts"]
+                    tasks = f" `{before} → {after}` |"
+                rows.append(f"| {link} | {ratio} | {shape_str} |{tasks} {nat_us:.2f} → {opt_us:.2f} |")
+            elif absolute_only:
+                rows.append(f"| {link} · [实测]({doc}/optimization.md) | {shape_str} | {latency} |")
             elif "absolute_us" in entry:
-                rows.append(f"| {link} | {shape_str} | — | — | {latency} | [实测]({doc}/optimization.md) |")
+                rows.append(f"| {link} | [实测]({doc}/optimization.md) | {shape_str} | — → {latency} |")
             continue
         rows.append(f"| [`{api}`]({doc}/README.md) | [{summary}]({doc}/optimization.md) "
                     f"| {shape_str} | {timing} | {latency} | {result} |")

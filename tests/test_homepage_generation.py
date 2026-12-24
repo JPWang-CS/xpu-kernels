@@ -30,7 +30,7 @@ class HomepageGenerationTests(unittest.TestCase):
                 dtype = entry.get("scope") or {"bfloat16": "BF16", "float16": "FP16", "float32": "FP32"}.get(
                     entry["dtype"], entry["dtype"])
                 shape = "×".join(map(str, entry["shape"]))
-                self.assertTrue(row.split("|")[2].strip().startswith(f"{dtype} · {shape}"))
+                self.assertTrue(row.split("|")[3 if "result" in entry else 2].strip().startswith(f"{dtype} · {shape}"))
                 self.assertIn(entry["source"], matrix)
                 for dims, base, value in entry["matrix"]:
                     if base:
@@ -39,7 +39,8 @@ class HomepageGenerationTests(unittest.TestCase):
                         self.assertIn(f"| {dims} | — | {value:.2f} |", matrix)
                 if "result" in entry:
                     base, value = entry["result"]["latency_us"]
-                    self.assertIn(f"| {base:.2f} | {value:.2f} | [**{base/value:.2f}×**]", block)
+                    self.assertIn(f"| {base:.2f} → {value:.2f} |", row)
+                    self.assertIn(f"[**{base/value:.2f}×**]", row.split("|")[2])
         self.assertNotIn("Event", text)
         self.assertNotIn("benchmark-moe.png", block)
         self.assertNotIn("待设备验证", text)
@@ -48,7 +49,27 @@ class HomepageGenerationTests(unittest.TestCase):
         self.assertEqual("benchmark-featured.png" in block, bool(chart))
         for panel in chart["cases"] if chart else []:
             native, winner = panel["latency_us"]
-            self.assertIn(f"{native:.2f} | {winner:.2f}", block)
+            self.assertIn(f"{native:.2f} → {winner:.2f}", block)
+
+    def test_homepage_groups_and_launch_counts(self):
+        import json
+        entries, _ = catalog()
+        block = homepage()
+        native, composed = block.split("对比单算子拼接", 1)
+        for entry in entries:
+            if "result" not in entry:
+                continue
+            path = f"/{entry['api']}/README.md"
+            if entry.get("baseline_label") != "单算子拼接":
+                self.assertIn(path, native)
+                continue
+            line = next(row for row in composed.splitlines() if path in row)
+            source = ROOT / "results/benchmarks" / entry["source"]
+            rows = [json.loads(row) for row in source.read_text(encoding="utf-8").splitlines()]
+            sizes = {r["implementation"]: len(r["kernel_sequence"]) for r in rows if r["shape"] == entry["shape"]}
+            before, after = sizes[entry["baseline"]], sizes[entry["result"]["winner"]]
+            self.assertIn(f"`{before} → {after}`", line)
+        self.assertIn(f"{sum(len(e.get('gpu', {})) for e in entries)} 组 NVIDIA L20X", block)
 
     def test_absolute_measurement_never_becomes_speedup(self):
         entry = dict(api="demo", title="Demo", summary="Fixed case", shape=[16, 128],
@@ -62,6 +83,7 @@ class HomepageGenerationTests(unittest.TestCase):
         entry["absolute_us"] = fixed_case_latency(entry, row)
         page = homepage(([entry], ["demo"]))
         self.assertIn("| 10.50 |", page)
+        self.assertNotIn("加速比", page)
         self.assertNotIn("×**", page)
         for changes in (dict(measured_iterations=8), dict(latency_us_median=1), dict(hardware="CPU"),
                         dict(samples_us=[float("nan")] * 20),
