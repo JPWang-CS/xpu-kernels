@@ -71,62 +71,55 @@ def homepage(snapshot=None):
     from homepage_catalog import catalog, overview, render_catalog
     entries, exports = snapshot if snapshot is not None else catalog()
     render_catalog(entries, exports)
-    groups = {}
-    for entry in entries:
-        groups.setdefault(entry.get("family", "其他"), []).append(entry)
-    directory = ["| 领域 | Python API | 功能 | 目标设备 |",
-                 "| :--- | :--- | :--- | :--- |"]
-    for family, items in groups.items():
-        for i, entry in enumerate(items):
-            api = entry["api"]
-            doc = f"docs/operators/{api}"
-            label = f"**{family}**" if i == 0 else ""
-            directory.append(f"| {label} | [`{api}`]({doc}/README.md) | "
-                             f"[{entry['summary']}]({doc}/optimization.md) | {entry.get('device', '—')} |")
-    sections = ['<a id="benchmarks"></a>', "## 性能实测"]
-    measured = [entry for entry in entries if "result" in entry]
-    standalone = [entry for entry in entries if "absolute_us" in entry]
-    total = sum(len(entry.get("matrix", [])) for entry in entries)
-    if total:
-        sections.append(f"**Ascend 950DT**　/　{len(measured)+len(standalone)} 个算子　/　"
-                        f"{total} 组输入　/　msprof 内核耗时中位数，越低越快")
+    measured = [e for e in entries if "result" in e or "absolute_us" in e]
+    total = sum(len(e.get("matrix", [])) for e in measured)
+    sections = ['<a id="benchmarks"></a>', "## Ascend 950DT 性能"]
     if any(e.get("featured") for e in measured):
-        sections.append("![原生与 XPU 内核耗时，各面板独立刻度](docs/assets/benchmark-featured.png)")
-    if measured or standalone:
-        verified = measured + standalone
-        sections.append(overview(verified, [item["api"] for item in verified]))
+        sections.append("![RMSNorm 和 mHC Post Backward 与 CANN 原生内核对照](docs/assets/benchmark-featured.png)")
+    sections.append('<a id="operators"></a>')
+    sections.append("### 算子一览")
+    sections.append("点击算子名查看接口，点击倍数查看优化方法。除分组量化使用 MXFP8 外，表中主输入均为 BF16。")
+    if measured:
+        sections.append(overview(measured, [e["api"] for e in measured]))
     if total:
-        sections.append("箭头表示原生 → 最优实现。Muon 计入必要的转置内核。"
-                        "K 为记忆向量宽度，N 为输出宽度，E 为专家数。[测量方法](docs/benchmarking.md#ascend-内核采集矩阵)")
-        gpu_count = sum(len(e.get("gpu", {})) for e in entries)
-        suffix = f" · NVIDIA L20X {gpu_count} 组" if gpu_count else ""
-        sections.append(f"<details>\n<summary><b>展开全部输入</b> · Ascend 950DT {total} 组{suffix}</summary>")
-        for item in entries:
-            rows = item.get("matrix", [])
-            if not rows:
-                continue
-            gpu = item.get("gpu", {})
-            paired = rows[0][1] is not None
-            extra = " 950DT 原生 | 950DT 最优 | 加速比 |" if paired else " 950DT XPU |"
-            table = [f"**{item['title']}** · {len(rows)} 组输入\n",
-                     "| 输入规模 |" + extra + (" L20X TileLang |" if gpu else ""),
-                     "| :--- |" + " ---: |" * ((3 if paired else 1) + bool(gpu))]
-            for dims, native, us in rows:
-                line = f"| {dims} |"
-                if paired:
-                    line += f" {native:.2f} μs | {us:.2f} μs | {native/us:.2f}× |"
-                else:
-                    line += f" {us:.2f} μs |"
-                if gpu:
-                    line += f" {gpu[dims]:.2f} μs |"
-                table.append(line)
-            if gpu:
-                table.append("\nL20X 数据来自 Nsight Compute。加速比只比较 950DT 上的两种实现。")
-            sections.append("\n".join(table))
-        sections.append("</details>")
-    sections.extend(['<a id="operators"></a>', "## 算子目录", "\n".join(directory),
-                     "[接口与验证状态](docs/operators/README.md)　·　[测试与性能分析](docs/benchmarking.md)"])
+        for item in measured:
+            if item.get("model") and item["api"] == "gemm_syrk":
+                ratios = [base / us for _, base, us in item["matrix"]]
+                sections.append(f"**GEMM SYRK** 在 {len(ratios)} 组模型尺寸上相对 `torch.matmul` "
+                                f"达到 **{min(ratios):.2f}×–{max(ratios):.2f}×**。")
+        slower = [(e["title"], dims, base / us) for e in measured
+                  for dims, base, us in e.get("matrix", []) if base and us > base]
+        if slower:
+            detail = "、".join(f"{name} `{dims}` 为 {ratio:.2f}×" for name, dims, ratio in slower[:3])
+            sections.append(f"**有 {len(slower)} 组输入慢于基线**，其中 {detail}。")
+        sections.append("加速比 = 基线 ÷ 本库。CANN 和 Matmul 使用原生算子，PyTorch 使用 Eager 组合。"
+                        "msprof 统计每次调用的内核耗时之和，取中位数，不含主机调度。")
+        sections.append(f"[查看全部 {total} 组输入与 GPU 数据 →](docs/performance/kernel-matrix.md)"
+                        "　·　[对照代码](src/xpu_kernels/_profile_baselines.py)　·　[复现实验](docs/benchmarking.md#同卡配对测量)")
     return "\n\n".join(sections)
+
+
+def kernel_matrix(entries):
+    lines = ["# 设备内核实测", "",
+             "Ascend 950DT 使用 msprof，NVIDIA L20X 使用 Nsight Compute。表中耗时单位为 μs。"
+             "加速比仅比较同一台 950DT 上的基线与 XPU 实现。小于 1 表示当前实现更慢。",
+             "", "[采集与校验](../benchmarking.md#同卡配对测量) · [算子索引](../operators/README.md)"]
+    for item in entries:
+        if not item.get("matrix"):
+            continue
+        gpu = item.get("gpu")
+        dtype = item.get("scope", "BF16")
+        lines.extend(["", f"## [{item['title']}](../operators/{item['api']}/optimization.md) · {dtype}", "",
+                      f"[950DT 样本](../../results/benchmarks/{item['source']})" +
+                      (f" · [L20X 样本](../../results/benchmarks/{item['gpu_source']})" if gpu else ""), "",
+                      f"| 输入 | 950DT {item.get('baseline_label', 'CANN')} | 950DT XPU | 加速比 |"
+                      + (" L20X TileLang |" if gpu else ""),
+                      "| :--- | ---: | ---: | ---: |" + (" ---: |" if gpu else "")])
+        for dims, baseline, us in item["matrix"]:
+            line = (f"| {dims} | {baseline:.2f} | {us:.2f} | {baseline/us:.2f}× |"
+                    if baseline else f"| {dims} | — | {us:.2f} | — |")
+            lines.append(line + (f" {gpu[dims]:.2f} |" if gpu else ""))
+    return "\n".join(lines) + "\n"
 
 
 def legacy_documents():

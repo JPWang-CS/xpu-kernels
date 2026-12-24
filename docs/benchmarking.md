@@ -104,12 +104,13 @@ benchmark JSONL 保存原始采样和环境信息，目录及字段说明见[记
 
 ### 发布一个算子的代表结果
 
-同一算子的分块、流水和调度方案共用一个公开 API、一个文档目录和一条[算子清单](../tools/operator_catalog.json)记录。发布时只保留胜出的优化方案，原生基线用于对照和必要的回退。先按实际负载选定典型输入，避免按加速比反选 shape。清单顺序决定表格顺序。首页先放实测结果，再按 `family` 分组显示接口和目标设备，性能区只展示已有独立设备实测的算子，典型输入直接展示，其他输入按算子折叠。[完整索引](operators/README.md) 展示所有行。
+同一算子的分块、流水和调度方案共用一个公开 API、一个文档目录和一条[算子清单](../tools/operator_catalog.json)记录。发布时只保留胜出的优化方案，原生基线用于对照和必要的回退。先按实际负载选定典型输入，避免按加速比反选 shape。清单顺序决定表格顺序。首页把实测和接口链接合并到一张表，全部形状见[内核实测](performance/kernel-matrix.md)。[完整索引](operators/README.md) 展示所有行。
 
 - 尚无独立设备测量时，填写 `api`、`summary`、`shape`、`scope`、`status`。组合路径的耗时只放在详情页。
 - 只有独立耗时时，设置 `absolute_only: true`，用 `source` 指向该算子所有已验证输入的内核记录。发布前核对设备、形状、数据类型、精度输出和每组的 20 次测量。此类数据只展示绝对延迟。
 - 已有原生对照时，用 `source` 指向 `results/benchmarks/` 下的同批 JSONL，指定 `dtype` 和所有已验收的 `candidates`。文件必须包含同条件的 `native` 基线。代表输入下已通过验证的实现若未列入候选，生成脚本会报错。不要把不同计时方法或不同设备的数据混在同一对照组。
-- 按实现合并该输入的全部重复样本，首页仅使用 msprof 逐次内核耗时（微秒），另列 NCU 数据。每个实现的轮数和样本数须匹配。取中位数最低的实现，平局优先原生，其次按清单顺序。其他输入和其他后端保留在算子详情页。
+- 对于 PyTorch 对照，设置 `baseline: torch`，在 `baseline_label` 和 `comparison` 中说明对照实现和适用范围。提供同批 `*-paired.jsonl`。
+- 按实现合并该输入的全部重复样本，首页仅使用 msprof 逐次内核耗时（微秒），另列 NCU 数据。每个实现的轮数和样本数须匹配。在本库候选中取中位数最低的实现，平局按清单顺序。基线独立列出，保留低于 1 的加速比。其他输入和其他后端保留在算子详情页。
 - 最多两项可配置 `featured: true` 和 `title`。优先挑选能说明不同优化方法的代表算子。首页图与表使用同一次筛选规则，各面板独立刻度。详情页沿用完整多形状图。
 
 新增或更新记录后，从仓库根目录执行以下命令。依赖只需在项目环境中安装一次。
@@ -160,4 +161,26 @@ python tools/render_rms_norm.py
 
 Muon 非方阵的内核用时包含输出转置，行数小于列数时还包含输入转置。每次调用先累加这些任务的耗时，再对 20 次调用取中位数。`main_kernel_samples_us` 保留主内核原始样本。该口径不包含任务之间的空隙。固定输入只验证该用例，未覆盖模型端到端性能。Engram 前向使用单列非零的记忆向量，分组矩阵乘的大尺寸用例使用等长专家分组。
 
-新增只有绝对耗时的算子时，在其 `optimization.md` 中加入 `<!-- BEGIN kernel-matrix -->` 和 `<!-- END kernel-matrix -->` 标记。运行首页生成脚本时会同步更新详情页。
+新增配对或只有绝对耗时的算子时，在其 `optimization.md` 中加入 `<!-- BEGIN kernel-matrix -->` 和 `<!-- END kernel-matrix -->` 标记。运行首页生成脚本时会同步更新详情页。
+
+## 同卡配对测量
+
+使用新目录，沿用上面的 NPU 构建命令。将 gemm_syrk 换成其他训练或 MoE 算子可测对应组合基线。每个实现先对照同一份 CPU 参考并预热，再用独立的 Sin 任务分隔连续调用。统计每次调用中所有计算内核的 Task Duration 之和，排除分隔任务和主机间隙。
+
+```bash
+python -m xpu_kernels.profile_matrix --paired --operator gemm_syrk --output runs/profile/gemm_syrk
+python tools/extract_paired.py runs/profile/gemm_syrk
+```
+
+### 模型尺寸
+
+以下命令在完成 NPU 构建后运行。可将算子名替换为 muon_gram_ns、engram_mhc_backward 或 grouped_matmul_activation_quant。SYRK 按批量、行数、归约长度选取 11 种网络形状，使用密集随机 ±1 BF16 数据，逐矩阵对照 FP64 自乘舍入到 BF16 的结果。每端预热 4 次、采集 50 次。其他算子预热 20 次、采集 20 次。使用合成输入，结果仅反映对应形状的设备内核表现。
+
+```bash
+python -m xpu_kernels.profile_matrix --paired --model --operator gemm_syrk --output runs/model/gemm_syrk
+python tools/extract_paired.py --model runs/model/gemm_syrk
+```
+
+发布模型矩阵时，在清单中设置 `model: true` 并选择 `<api>-model.jsonl`。提取器和主页生成器都核对全部预期尺寸，缺少任一组时停止。小矩阵、尾块和其它回归用例保留在单独的 `*-paired.jsonl` 中。MoE 的 16 个 token 是固定容量解码接口的实际规格。
+
+组合基线使用 PyTorch Eager 在同卡运行，不包含 CPU 参考值计算。设备耗时为单次调用窗口内所有计算任务的时长之和，不包含调度间隙、数据准备、编译和通信。它不能直接换算成模型吞吐收益。对照步骤见[基线实现](../src/xpu_kernels/_profile_baselines.py)。

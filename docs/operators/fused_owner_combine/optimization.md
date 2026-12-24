@@ -3,13 +3,15 @@
 <!-- BEGIN kernel-matrix -->
 ## Ascend 950DT · BF16
 
-| 输入规模 | 内核耗时中位数 |
-| :--- | ---: |
-| 2×16×8×2560 | 3.45 μs |
+PyTorch 按专家编号确定来源，再使用 gather 取回槽位，按 FP32 权重做归约并转回 BF16。
+
+| 输入规模 | PyTorch (μs) | XPU (μs) | 加速比 |
+| :--- | ---: | ---: | ---: |
+| 2×16×8×2560 | 32.59 | 3.54 | 9.21× |
 
 固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。
 
-[逐次样本与精度](../../../results/benchmarks/fused_owner_combine-msprof.jsonl) · [复现方法](../../benchmarking.md#ascend-内核采集矩阵)
+[逐次样本与精度](../../../results/benchmarks/fused_owner_combine-paired.jsonl) · [复现方法](../../benchmarking.md#同卡配对测量)
 <!-- END kernel-matrix -->
 
 原流程先创建 owner 索引，再 gather 两路结果、转 FP32、加权和归约。融合内核让一个 Vector 核处理一个 token，UB 中保留累加器、当前专家向量和乘积。

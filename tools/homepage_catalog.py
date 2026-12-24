@@ -38,7 +38,7 @@ def _parse_shape(val: Any, ctx: str) -> tuple[int, ...]:
 
 ROOT = Path(__file__).resolve().parents[1]
 METHODS = {"msprof Task Duration(us)": "Kernel"}
-MATCH = ("operator", "shape", "device", "hardware", "dtype", "measurement_method", "torch",
+MATCH = ("inputs", "operator", "shape", "device", "hardware", "dtype", "measurement_method", "torch",
          "runtime", "warmup_iterations", "cache_policy", "clock_control", "measurement_scope",
          "numerical_contract", "execution_mode", "batches", "iterations_per_batch", "h_res")
 
@@ -52,7 +52,10 @@ def select_best(entry, records):
             or any(not isinstance(name, str) or not name.isidentifier() for name in names)
             or len(set(names)) != len(names) or "native" in names):
         raise ValueError(f"{api}: invalid candidates")
-    groups = {impl: [] for impl in ["native", *names]}
+    baseline = entry.get("baseline", "native")
+    if baseline not in {"native", "torch"} or baseline in names:
+        raise ValueError(f"{api}: invalid baseline")
+    groups = {impl: [] for impl in [baseline, *names]}
     contract = None
     for row in records:
         impl = row["implementation"]
@@ -76,16 +79,24 @@ def select_best(entry, records):
         if not isinstance(samples, list) or not samples or any(
                 type(v) not in (int, float) or not math.isfinite(v) or v <= 0 for v in samples):
             raise ValueError(f"{api}: invalid samples")
+        if baseline == "torch":
+            warmup, count = (4, 50) if api == "gemm_syrk" and entry.get("model") else (20, 20)
+            if (len(samples) != count or row.get("warmup_iterations") != warmup
+                    or row.get("measured_iterations") != count or row.get("execution_mode") != "eager"
+                    or not row.get("kernel_sequence") or len(row.get("marker_csv_lines", [])) != count
+                    or not row["correctness"].get("outputs") or row.get("device") != "npu"
+                    or "950DT" not in hardware or not math.isclose(median(samples), row["latency_us_median"])):
+                raise ValueError(f"{api}: missing paired evidence")
         groups[impl].append(samples)
     sizes = {tuple(sorted(map(len, rounds))) for rounds in groups.values()}
     if len(sizes) != 1 or () in sizes:
         raise ValueError(f"{api}: incomplete or unequal samples")
     times = {name: median(v for batch in rounds for v in batch) for name, rounds in groups.items()}
-    best = min(times, key=times.get)  # A regression must never displace the native path.
+    best = min(names, key=times.get)  # Preserve slowdowns against the reference.
     device = hardware.replace("Ascend950DT_9582", "950DT")
     dtype = {"bfloat16": "BF16", "float16": "FP16"}.get(entry["dtype"], entry["dtype"])
     return {"winner": best, "timing": f"{device} · {dtype} · {METHODS[method]}",
-            "latency_us": [times["native"], times[best]]}
+            "latency_us": [times[baseline], times[best]]}
 
 
 def fixed_case_latency(entry, row):
@@ -153,6 +164,9 @@ def catalog():
                 records = [json.loads(line) for line in stream if line.strip()]
                 if any(r["operator"] != api or r["measurement_method"] not in METHODS for r in records):
                     raise ValueError(f"{api}: expected only its msprof kernel records")
+                if entry.get("model"):
+                    from extract_paired import validate_model_cases
+                    validate_model_cases(api, records)
                 shapes = list(dict.fromkeys(tuple(row["shape"]) for row in records))
                 entry["matrix"] = []
                 for shape in shapes:
@@ -168,7 +182,7 @@ def catalog():
                         best = select_best(sub, rows)
                         entry["matrix"].append((workload(rows[0]), *best["latency_us"]))
                         if list(shape) == entry["shape"]:
-                            entry["result"] = best
+                            entry.update(result=best, workload=workload(rows[0]))
                 if tuple(entry["shape"]) not in shapes:
                     raise ValueError(f"{api}: missing representative input")
         if "gpu_source" in entry:
@@ -200,8 +214,8 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
         raise ValueError("duplicate export")
     rows, seen_apis, featured_count = list(_HEADER), set(), 0
     if measured_only:
-        rows = ["| 算子 | 典型输入 | 类型 | 内核耗时 | 输入组数 |",
-                "| :--- | :--- | :--- | ---: | ---: |"]
+        rows = ["| 算子 | 典型输入 | 对照 | 基线 μs | 本库 μs | 加速比 |",
+                "| :--- | :--- | :--- | ---: | ---: | ---: |"]
     for entry in entries:
         if not isinstance(entry, Mapping):
             raise ValueError("invalid entry")
@@ -219,7 +233,7 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
             shape_str = "×".join(map(str, entry["shape"]))
             timing = data["timing"]
             winner = data["winner"]
-            summary += f" · `{winner}`"
+            summary += f" · `{winner}` · 对照 {entry.get('baseline_label', 'CANN')}"
             latency, result = f"{nat_us:.2f} → {opt_us:.2f}", f"{nat_us / opt_us:.2f}×"
             featured_count += int(featured)
         elif "absolute_us" in entry:
@@ -245,19 +259,13 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
         doc = f"{prefix}{api}"
         if measured_only:
             title = entry.get("title", api)
-            count = len(entry.get("matrix", [])) or 1
+            link = f"[{title}]({doc}/README.md)"
             if "result" in entry:
-                link = f"{doc}/optimization.md"
-                dtype = {"bfloat16": "BF16", "float16": "FP16"}.get(entry.get("dtype"), entry.get("dtype", "—"))
-                value = f"{latency} μs · **{result}**"
+                label = entry.get("baseline_label", "CANN")
+                ratio = f"[**{result}**]({doc}/optimization.md)"
+                rows.append(f"| {link} | {shape_str} | {label} | {nat_us:.2f} | {opt_us:.2f} | {ratio} |")
             elif "absolute_us" in entry:
-                link = f"{doc}/optimization.md"
-                shape_str = entry.get("workload", shape_str)
-                dtype = entry["scope"]
-                value = f"**{latency} μs**"
-            else:
-                continue
-            rows.append(f"| [{title}]({link}) | {shape_str} | {dtype} | {value} | {count} |")
+                rows.append(f"| {link} | {shape_str} | — | — | {latency} | [实测]({doc}/optimization.md) |")
             continue
         rows.append(f"| [`{api}`]({doc}/README.md) | [{summary}]({doc}/optimization.md) "
                     f"| {shape_str} | {timing} | {latency} | {result} |")

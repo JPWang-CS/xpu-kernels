@@ -45,7 +45,7 @@ Ascend C 每个算子只有一个设备目录，内部按功能平铺。RMSNorm 
 2. 在 `<operator>.py` 建立公开接口和参数检查，按实际设备添加同名后端。Ascend C 使用公共加载器及本算子的 `kernel.hpp`，同时在 `bindings.cpp` 注册接口、在 `_ascend.py` 的源文件列表加入 Host 文件；CUDA C++、Triton、TileLang 按各自工具链构建。
 3. 在 `tests/test_<operator>.py` 覆盖对齐、非对齐、小输入和模型输入，检查错误参数及非默认 stream。把采集负载接入 `<operator>_workload.py` 与现有 CLI。
 4. 在 `docs/operators/<operator>/README.md` 写清功能、公式、接口、适用范围和执行命令，在 `optimization.md` 连续解释原生实现、瓶颈、设计改动、关键代码、数据流与精度取舍，紧接实测结果。每个算子保持这两份正文，配图放 `figures/`。在包入口导出 API 后运行结构检查、正确性、安装包检查，再运行 benchmark 与 profiler。
-5. 实测结果沿用 `results/benchmarks/` 的 JSONL 格式。保留设备型号、shape、dtype、实现、数值合同、计时方式与逐批样本；对照表由这些记录生成。在[算子清单](../tools/operator_catalog.json)登记公开接口，按[发布流程](benchmarking.md#发布一个算子的代表结果)更新首页与完整索引。每个算子在典型输入下只展示一个方案，首页目录列出全部接口，性能区仅展示独立设备实测。性能图统一由 `tools/render_homepage_charts.py` 生成，首页最多并列两个有原生对照的算子，其余算子列出典型输入和实测内核耗时。
+5. 实测结果沿用 `results/benchmarks/` 的 JSONL 格式。保留设备型号、shape、dtype、实现、数值合同、计时方式与逐批样本；对照表由这些记录生成。在[算子清单](../tools/operator_catalog.json)登记公开接口，按[发布流程](benchmarking.md#发布一个算子的代表结果)更新首页与完整索引。每个算子在典型输入下只展示一个方案，首页合并接口和性能表，完整索引列出全部接口，首页仅展示独立设备实测。性能图统一由 `tools/render_homepage_charts.py` 生成，首页最多并列两个有原生对照的算子，其余算子列出典型模型输入、基线、本库内核耗时和同卡加速比。
 
 ```bash
 python tools/check_repository_layout.py

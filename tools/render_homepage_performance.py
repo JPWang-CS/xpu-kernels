@@ -2,7 +2,7 @@
 from pathlib import Path
 import argparse
 from homepage_catalog import catalog, render_catalog
-from render_native_comparisons import BEGIN, END, homepage
+from render_native_comparisons import BEGIN, END, homepage, kernel_matrix
 
 
 def main():
@@ -22,30 +22,44 @@ def main():
     heading = "# 算子文档\n\n点击算子名查看接口与使用方法，点击功能了解优化设计、完整测量和适用范围。\n\n"
     contents = heading + render_catalog(entries, exports, prefix="") + "\n"
     updates = [(path, original, updated), (index, index.read_text(encoding="utf-8"), contents)]
+    matrix = path.parent / "docs/performance/kernel-matrix.md"
+    updates.append((matrix, matrix.read_text(encoding="utf8") if matrix.exists() else None, kernel_matrix(entries)))
     for item in entries:
-        if "absolute_us" not in item:
+        if "absolute_us" not in item and item.get("baseline") != "torch":
             continue
         doc = index.parent / item["api"] / "optimization.md"
         old = doc.read_text(encoding="utf-8")
         begin, end = "<!-- BEGIN kernel-matrix -->", "<!-- END kernel-matrix -->"
         if old.count(begin) != 1 or old.count(end) != 1 or old.index(begin) >= old.index(end):
             raise ValueError(f"Missing kernel matrix markers in {doc}")
-        lines = [begin, f"## Ascend 950DT · {item['scope']}", "",
-                 "| 输入规模 | 内核耗时中位数 |", "| :--- | ---: |"]
-        for shape, _, us in item["matrix"]:
-            lines.append(f"| {shape} | {us:.2f} μs |")
-        lines.extend(["", "固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。"])
+        lines = [begin, f"## Ascend 950DT · {item['scope']}", ""]
+        if "result" in item:
+            lines.extend([item["comparison"], "", "| 输入规模 | PyTorch (μs) | XPU (μs) | 加速比 |",
+                          "| :--- | ---: | ---: | ---: |"])
+            for shape, base, us in item["matrix"]:
+                lines.append(f"| {shape} | {base:.2f} | {us:.2f} | {base/us:.2f}× |")
+        else:
+            lines.extend(["| 输入规模 | 内核耗时中位数 |", "| :--- | ---: |"])
+            for shape, _, us in item["matrix"]:
+                lines.append(f"| {shape} | {us:.2f} μs |")
+        warmup, count = (4, 50) if item["api"] == "gemm_syrk" and item.get("model") else (20, 20)
+        lines.extend(["", f"固定输入通过参考值校验后预热 {warmup} 次，取后续 {count} 次设备内核耗时的中位数。"])
+        if item.get("model"):
+            lines.extend(["", f"[小尺寸回归数据](../../../results/benchmarks/{item['api']}-paired.jsonl)"])
         if item["api"] == "muon_gram_ns":
             lines.append("非方阵逐次累加主内核和必要的转置内核，再取中位数。")
         lines.extend(["", f"[逐次样本与精度](../../../results/benchmarks/{item['source']}) · "
                       "[复现方法](../../benchmarking.md#ascend-内核采集矩阵)", end])
+        if "result" in item:
+            anchor = "#模型尺寸" if item.get("model") else "#同卡配对测量"
+            lines[-2] = lines[-2].replace("#ascend-内核采集矩阵", anchor)
         updates.append((doc, old, old.split(begin)[0] + "\n".join(lines) + old.split(end)[1]))
     for target, old, new in updates:
         if new == old:
             continue
         if args.check:
             raise SystemExit(f"outdated catalog: {target}")
-        if target.read_text(encoding="utf-8") != old:
+        if (target.read_text(encoding="utf-8") if target.exists() else None) != old:
             raise RuntimeError(f"file changed during rendering: {target}")
         target.write_text(new, encoding="utf-8", newline="\n")
     print("README performance and operator index match the measured records")

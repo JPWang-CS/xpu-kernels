@@ -2,174 +2,92 @@
 
 <img src="docs/assets/xpu-kernels-banner.png" width="100%" alt="xpu-kernels · GPU / NPU Kernel Library">
 
-[**性能实测**](#benchmarks)　 ·　 [**全部算子**](#operators)　 ·　 [**快速上手**](#quick-start)　 ·　 [**复现实验**](docs/benchmarking.md)　 ·　 [**开发指南**](docs/repository-layout.md)
+**面向大模型训练与推理的 PyTorch 算子库**
+
+[快速上手](#quick-start)　 ·　 [性能对比](#benchmarks)　 ·　 [API 文档](docs/operators/README.md)　 ·　 [开发指南](docs/repository-layout.md)
 
 </div>
-
-面向大模型训练和推理的 PyTorch 算子库。GPU 端使用 CUDA C++、Triton 和 TileLang，昇腾端通过 DeepJIT 编译仓内 Ascend C 内核。
-
-<!-- BEGIN homepage-performance -->
-<a id="benchmarks"></a>
-
-## 性能实测
-
-**Ascend 950DT**　/　10 个算子　/　36 组输入　/　msprof 内核耗时中位数，越低越快
-
-![原生与 XPU 内核耗时，各面板独立刻度](docs/assets/benchmark-featured.png)
-
-| 算子 | 典型输入 | 类型 | 内核耗时 | 输入组数 |
-| :--- | :--- | :--- | ---: | ---: |
-| [RMSNorm](docs/operators/rms_norm/optimization.md) | 2048×20480 | BF16 | 82.89 → 51.27 μs · **1.62×** | 2 |
-| [mHC Post Backward](docs/operators/mhc_post_backward/optimization.md) | 2048×4×6144 | BF16 | 295.69 → 89.44 μs · **3.31×** | 16 |
-| [Quant Payload](docs/operators/fused_quant_payload/optimization.md) | 16×2560 | BF16 | **3.73 μs** | 1 |
-| [Send Slots](docs/operators/fused_send_slots/optimization.md) | 256×2560 | BF16 | **3.33 μs** | 1 |
-| [Owner Combine](docs/operators/fused_owner_combine/optimization.md) | 2×16×8×2560 | BF16 | **3.45 μs** | 1 |
-| [GEMM SYRK](docs/operators/gemm_syrk/optimization.md) | 2624×7168 | BF16 | **143.03 μs** | 3 |
-| [Muon Gram-NS](docs/operators/muon_gram_ns/optimization.md) | 256×512 | BF16 | **100.43 μs** | 4 |
-| [Engram mHC](docs/operators/engram_mhc/optimization.md) | 4096×4×3584 · K=3840 | BF16 | **1513.88 μs** | 3 |
-| [Engram mHC Backward](docs/operators/engram_mhc_backward/optimization.md) | 512×4×512 · K=512 | BF16 | **63.77 μs** | 2 |
-| [Grouped Matmul + GeLU + MXFP8](docs/operators/grouped_matmul_activation_quant/optimization.md) | 1024×1024 · N=1024 · E=2 | MXFP8 | **16.56 μs** | 3 |
-
-箭头表示原生 → 最优实现。Muon 计入必要的转置内核。K 为记忆向量宽度，N 为输出宽度，E 为专家数。[测量方法](docs/benchmarking.md#ascend-内核采集矩阵)
-
-<details>
-<summary><b>展开全部输入</b> · Ascend 950DT 36 组 · NVIDIA L20X 16 组</summary>
-
-**RMSNorm** · 2 组输入
-
-| 输入规模 | 950DT 原生 | 950DT 最优 | 加速比 |
-| :--- | ---: | ---: | ---: |
-| 2048×20480 | 82.89 μs | 51.27 μs | 1.62× |
-| 4096×20480 | 202.72 μs | 106.31 μs | 1.91× |
-
-**mHC Post Backward** · 16 组输入
-
-| 输入规模 | 950DT 原生 | 950DT 最优 | 加速比 | L20X TileLang |
-| :--- | ---: | ---: | ---: | ---: |
-| 2048×4×2560 | 125.43 μs | 43.17 μs | 2.91× | 41.12 μs |
-| 2048×4×5120 | 205.60 μs | 75.94 μs | 2.71× | 78.82 μs |
-| 2048×4×6144 | 295.69 μs | 89.44 μs | 3.31× | 93.06 μs |
-| 2048×4×7168 | 329.05 μs | 120.86 μs | 2.72× | 104.86 μs |
-| 8192×4×2560 | 502.19 μs | 187.78 μs | 2.67× | 143.14 μs |
-| 8192×4×5120 | 815.81 μs | 367.35 μs | 2.22× | 281.25 μs |
-| 8192×4×6144 | 1174.60 μs | 439.07 μs | 2.68× | 337.22 μs |
-| 8192×4×7168 | 1304.92 μs | 522.72 μs | 2.50× | 394.59 μs |
-| 32768×4×2560 | 2000.42 μs | 738.55 μs | 2.71× | 550.82 μs |
-| 32768×4×5120 | 3242.82 μs | 1455.09 μs | 2.23× | 1106.24 μs |
-| 32768×4×6144 | 4678.83 μs | 1736.37 μs | 2.69× | 1330.08 μs |
-| 32768×4×7168 | 5199.66 μs | 2076.41 μs | 2.50× | 1558.30 μs |
-| 2×1024×4×6144 | 295.39 μs | 89.94 μs | 3.28× | 89.89 μs |
-| 3×1024×4×6144 | 445.60 μs | 172.50 μs | 2.58× | 132.26 μs |
-| 2×4096×4×6144 | 1174.74 μs | 442.26 μs | 2.66× | 336.54 μs |
-| 3×8192×4×6144 | 3513.41 μs | 1337.93 μs | 2.63× | 998.72 μs |
-
-L20X 数据来自 Nsight Compute。加速比只比较 950DT 上的两种实现。
-
-**Quant Payload** · 1 组输入
-
-| 输入规模 | 950DT XPU |
-| :--- | ---: |
-| 16×2560 | 3.73 μs |
-
-**Send Slots** · 1 组输入
-
-| 输入规模 | 950DT XPU |
-| :--- | ---: |
-| 256×2560 | 3.33 μs |
-
-**Owner Combine** · 1 组输入
-
-| 输入规模 | 950DT XPU |
-| :--- | ---: |
-| 2×16×8×2560 | 3.45 μs |
-
-**GEMM SYRK** · 3 组输入
-
-| 输入规模 | 950DT XPU |
-| :--- | ---: |
-| 513×512 | 8.69 μs |
-| 2×256×512 | 6.43 μs |
-| 2624×7168 | 143.03 μs |
-
-**Muon Gram-NS** · 4 组输入
-
-| 输入规模 | 950DT XPU |
-| :--- | ---: |
-| 128×64 | 55.93 μs |
-| 64×128 | 59.45 μs |
-| 2×128×128 | 102.44 μs |
-| 256×512 | 100.43 μs |
-
-**Engram mHC** · 3 组输入
-
-| 输入规模 | 950DT XPU |
-| :--- | ---: |
-| 1024×4×3584 · K=3840 | 407.29 μs |
-| 2048×4×3584 · K=3840 | 846.93 μs |
-| 4096×4×3584 · K=3840 | 1513.88 μs |
-
-**Engram mHC Backward** · 2 组输入
-
-| 输入规模 | 950DT XPU |
-| :--- | ---: |
-| 256×4×256 · K=256 | 28.04 μs |
-| 512×4×512 · K=512 | 63.77 μs |
-
-**Grouped Matmul + GeLU + MXFP8** · 3 组输入
-
-| 输入规模 | 950DT XPU |
-| :--- | ---: |
-| 256×256 · N=256 · E=2 | 13.00 μs |
-| 512×512 · N=512 · E=2 | 10.23 μs |
-| 1024×1024 · N=1024 · E=2 | 16.56 μs |
-
-</details>
-
-<a id="operators"></a>
-
-## 算子目录
-
-| 领域 | Python API | 功能 | 目标设备 |
-| :--- | :--- | :--- | :--- |
-| **归一化** | [`rms_norm`](docs/operators/rms_norm/README.md) | [RMS 归一化](docs/operators/rms_norm/optimization.md) | GPU · NPU |
-| **mHC** | [`mhc_post_backward`](docs/operators/mhc_post_backward/README.md) | [mHC 四路梯度](docs/operators/mhc_post_backward/optimization.md) | GPU · NPU |
-| **MoE** | [`fused_quant_payload`](docs/operators/fused_quant_payload/README.md) | [量化与通信打包](docs/operators/fused_quant_payload/optimization.md) | NPU |
-|  | [`fused_send_slots`](docs/operators/fused_send_slots/README.md) | [专家结果槽位整理](docs/operators/fused_send_slots/optimization.md) | NPU |
-|  | [`fused_owner_combine`](docs/operators/fused_owner_combine/README.md) | [专家输出加权合并](docs/operators/fused_owner_combine/optimization.md) | NPU |
-|  | [`grouped_matmul_activation_quant`](docs/operators/grouped_matmul_activation_quant/README.md) | [分组矩阵乘、GeLU 与 MX 量化](docs/operators/grouped_matmul_activation_quant/optimization.md) | Ascend 950 |
-| **矩阵计算** | [`gemm_syrk`](docs/operators/gemm_syrk/README.md) | [对称自乘与残差融合](docs/operators/gemm_syrk/optimization.md) | Ascend 950 |
-| **优化器** | [`muon_gram_ns`](docs/operators/muon_gram_ns/README.md) | [Muon 五轮正交化](docs/operators/muon_gram_ns/optimization.md) | Ascend 950 |
-| **Engram** | [`engram_mhc`](docs/operators/engram_mhc/README.md) | [Engram 四路残差融合](docs/operators/engram_mhc/optimization.md) | Ascend 950 |
-|  | [`engram_mhc_backward`](docs/operators/engram_mhc_backward/README.md) | [Engram 四路残差反向](docs/operators/engram_mhc_backward/optimization.md) | Ascend 950 |
-
-[接口与验证状态](docs/operators/README.md)　·　[测试与性能分析](docs/benchmarking.md)
-<!-- END homepage-performance -->
 
 <a id="quick-start"></a>
 
 ## 快速上手
+
+RMSNorm 和 mHC Post Backward 按输入设备选择后端，其他算子面向昇腾。昇腾端使用 DeepJIT 编译 Ascend C，NVIDIA 端支持 CUDA C++、Triton 和 TileLang。
 
 ```bash
 git clone --recurse-submodules https://github.com/JPWang-CS/xpu-kernels.git
 cd xpu-kernels
 ```
 
-| 平台 | 安装 | 构建 |
-| :--- | :--- | :--- |
-| NVIDIA GPU | `python -m pip install -e '.[gpu]'` | `xpu-kernels build --backend gpu` |
-| 昇腾 NPU | `python -m pip install -e .` | `xpu-kernels build --backend npu` |
+<details>
+<summary><b>Ascend NPU</b> · 安装与构建</summary>
 
-NPU 需先配好 torch_npu 并手动加载 CANN。[环境与版本要求](docs/getting-started.md)
+先安装匹配的 PyTorch 和 torch_npu，手动加载 CANN 环境。
+
+```bash
+python -m pip install -e .
+xpu-kernels build --backend npu
+```
+
+</details>
+
+<details>
+<summary><b>NVIDIA GPU</b> · 安装与构建</summary>
+
+```bash
+python -m pip install -e '.[gpu]'
+xpu-kernels build --backend gpu
+```
+
+</details>
+
+下面以昇腾上的 [RMSNorm](docs/operators/rms_norm/README.md) 为例。
 
 ```python
 import torch
+import torch_npu
 from xpu_kernels import rms_norm
 
-x = torch.randn(128, 4096, device="cuda", dtype=torch.bfloat16)
-weight = torch.ones(x.size(-1), device=x.device, dtype=x.dtype)
+x = torch.randn(2048, 20480, device="npu", dtype=torch.bfloat16)
+weight = x.new_ones((x.size(-1),))
 y = rms_norm(x, weight)
 ```
 
-## 许可证
+[环境要求与 GPU 示例 →](docs/getting-started.md)
 
-[Apache-2.0](LICENSE)　·　[第三方源码及许可范围](THIRD_PARTY_NOTICES.md)
+<!-- BEGIN homepage-performance -->
+<a id="benchmarks"></a>
+
+## Ascend 950DT 性能
+
+![RMSNorm 和 mHC Post Backward 与 CANN 原生内核对照](docs/assets/benchmark-featured.png)
+
+<a id="operators"></a>
+
+### 算子一览
+
+点击算子名查看接口，点击倍数查看优化方法。除分组量化使用 MXFP8 外，表中主输入均为 BF16。
+
+| 算子 | 典型输入 | 对照 | 基线 μs | 本库 μs | 加速比 |
+| :--- | :--- | :--- | ---: | ---: | ---: |
+| [RMSNorm](docs/operators/rms_norm/README.md) | 2048×20480 | CANN | 82.89 | 51.27 | [**1.62×**](docs/operators/rms_norm/optimization.md) |
+| [mHC Post Backward](docs/operators/mhc_post_backward/README.md) | 2048×4×6144 | CANN | 295.69 | 89.44 | [**3.31×**](docs/operators/mhc_post_backward/optimization.md) |
+| [GEMM SYRK](docs/operators/gemm_syrk/README.md) | 5×4608×7168 | Matmul | 3556.11 | 1918.30 | [**1.85×**](docs/operators/gemm_syrk/optimization.md) |
+| [Quant Payload](docs/operators/fused_quant_payload/README.md) | 16×2560 | PyTorch | 53.19 | 3.70 | [**14.39×**](docs/operators/fused_quant_payload/optimization.md) |
+| [Send Slots](docs/operators/fused_send_slots/README.md) | 256×2560 | PyTorch | 22.52 | 3.46 | [**6.51×**](docs/operators/fused_send_slots/optimization.md) |
+| [Owner Combine](docs/operators/fused_owner_combine/README.md) | 2×16×8×2560 | PyTorch | 32.59 | 3.54 | [**9.21×**](docs/operators/fused_owner_combine/optimization.md) |
+| [Muon Gram-NS](docs/operators/muon_gram_ns/README.md) | 2304×7168 | PyTorch | 2814.36 | 1415.37 | [**1.99×**](docs/operators/muon_gram_ns/optimization.md) |
+| [Engram mHC](docs/operators/engram_mhc/README.md) | 4096×4×3584 | PyTorch | 4823.06 | 1515.00 | [**3.18×**](docs/operators/engram_mhc/optimization.md) |
+| [Engram mHC Backward](docs/operators/engram_mhc_backward/README.md) | 1024×4×3584 | PyTorch | 2965.11 | 653.44 | [**4.54×**](docs/operators/engram_mhc_backward/optimization.md) |
+| [Grouped MM + GeLU + MXFP8](docs/operators/grouped_matmul_activation_quant/README.md) | 4096×3584 | PyTorch | 692.28 | 140.60 | [**4.92×**](docs/operators/grouped_matmul_activation_quant/optimization.md) |
+
+**GEMM SYRK** 在 11 组模型尺寸上相对 `torch.matmul` 达到 **1.72×–1.89×**。
+
+加速比 = 基线 ÷ 本库。CANN 和 Matmul 使用原生算子，PyTorch 使用 Eager 组合。msprof 统计每次调用的内核耗时之和，取中位数，不含主机调度。
+
+[查看全部 41 组输入与 GPU 数据 →](docs/performance/kernel-matrix.md)　·　[对照代码](src/xpu_kernels/_profile_baselines.py)　·　[复现实验](docs/benchmarking.md#同卡配对测量)
+<!-- END homepage-performance -->
+
+## 参与开发
+
+[新增算子](docs/repository-layout.md)　·　[精度与性能测试](docs/benchmarking.md)　·　[Apache-2.0](LICENSE)　·　[第三方许可](THIRD_PARTY_NOTICES.md)

@@ -53,4 +53,8 @@ The homepage converts selected durations to seconds with the shared renderer.
 
 ## Ascend 950DT 内核实测
 
-首页使用 `*-msprof.jsonl`。新增的九项记录包含固定输入的参考误差、内核名、CSV 行号和 20 次测量。Muon 的非方阵用时包括必要的布局变换。mHC Post Backward 沿用已有的 16 组 NPU 与 GPU 记录。详见[采集方法](../../docs/benchmarking.md#ascend-内核采集矩阵)。
+原始单算子记录保存在 `*-msprof.jsonl`。九项记录包含固定输入的参考误差、内核名、CSV 行号和 20 次测量。Muon 的非方阵用时包括必要的布局变换。mHC Post Backward 沿用已有的 16 组 NPU 与 GPU 记录。详见[采集方法](../../docs/benchmarking.md#ascend-内核采集矩阵)。
+
+## 同卡对照
+
+首页按 [算子清单](../../tools/operator_catalog.json) 选择记录。RMSNorm 与 mHC Post Backward 对照 CANN。其它算子使用 `*-paired.jsonl` 或 `*-model.jsonl`，同一进程内先测 PyTorch 再测本库。每条记录含设备任务序列、各调用分隔符的 CSV 行号、逐次耗时、误差与环境。训练算子的小尺寸与尾块用例仅保留在回归记录中。详见[模型尺寸与方法](../../docs/benchmarking.md#模型尺寸)。

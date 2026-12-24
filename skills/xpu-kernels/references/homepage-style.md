@@ -1,6 +1,6 @@
 # Homepage structure and charts
 
-Lead with measured comparisons, then absolute msprof kernel medians for verified fixed cases without a baseline. Follow with APIs grouped by family and target device and a quick start. Each API appears once in the directory. Only measured APIs enter the performance section. The complete operator index also lists pending APIs. The homepage includes a shared figure with at most two featured operators. Use tools/operator_catalog.json for the representative shape and eligible implementations. Keep the lowest median under matched conditions. Retain the full figures on the operator pages. The artwork and chart renderers keep product identity separate from measured values. All chart values come from benchmark JSONL records; the source data remains unchanged during rendering.
+Start with a minimal example and link both platform guides. Keep the featured comparison and a single table with operator, typical input, baseline type, baseline and library times, and speedup. Link the API from the name and the optimization guide from the ratio. Use one representative workload per API, selected from real model sizes before comparing performance. Preserve small boundary tests as regression evidence. Report slowdowns for model workloads. Use measured device kernel durations for both sides and identify generic PyTorch compositions explicitly. Never turn the winning baseline into a library timing.
 
 ## Performance figures
 
@@ -29,7 +29,7 @@ Keep this historical chart off the README. Use the three independent 950DT trace
 
 ## Reading order and references
 
-The README presents a featured comparison and one row per measured API. The expandable matrix contains every measured shape, with separate columns for GPU results. Follow with the API directory and quick start.
+The README presents a featured comparison and one row per measured API. Link the detailed model matrix with separate GPU columns. Keep the complete API directory in the operator index.
 
 References reviewed:
 

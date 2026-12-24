@@ -18,20 +18,23 @@ class HomepageGenerationTests(unittest.TestCase):
         entries, exports = catalog()
         index = (ROOT / "docs/operators/README.md").read_text(encoding="utf-8")
         self.assertIn(render_catalog(entries, exports, prefix=""), index)
+        matrix = (ROOT / "docs/performance/kernel-matrix.md").read_text(encoding="utf-8")
         for entry in entries:
             api = entry["api"]
-            performance, directory = block.split('id="operators"', 1)
-            self.assertEqual(directory.count(f"[`{api}`]"), 1)
-            self.assertEqual(performance.count(f"/{api}/optimization.md"), int("result" in entry or "absolute_us" in entry))
+            measured = "result" in entry or "absolute_us" in entry
+            self.assertEqual(block.count(f"/{api}/README.md"), int(measured))
+            self.assertEqual(block.count(f"/{api}/optimization.md"), int(measured))
             self.assertIn(f"[`{api}`]", index)
-            if "absolute_us" in entry:
-                detail = (ROOT / "docs/operators" / api / "optimization.md").read_text(encoding="utf-8")
-                self.assertIn(entry["source"], detail)
-                for dims, _, value in entry["matrix"]:
-                    self.assertIn(f"| {dims} | {value:.2f} μs |", performance)
-                self.assertIn(f"{entry['absolute_us']:.2f} μs", performance)
-            elif "result" not in entry:
-                self.assertNotIn(api, performance)
+            if measured:
+                self.assertIn(entry["source"], matrix)
+                for dims, base, value in entry["matrix"]:
+                    if base:
+                        self.assertIn(f"| {dims} | {base:.2f} | {value:.2f} | {base/value:.2f}× |", matrix)
+                    else:
+                        self.assertIn(f"| {dims} | — | {value:.2f} |", matrix)
+                if "result" in entry:
+                    base, value = entry["result"]["latency_us"]
+                    self.assertIn(f"| {base:.2f} | {value:.2f} | [**{base/value:.2f}×**]", block)
         self.assertNotIn("Event", text)
         self.assertNotIn("benchmark-moe.png", block)
         self.assertNotIn("待设备验证", text)
@@ -40,7 +43,7 @@ class HomepageGenerationTests(unittest.TestCase):
         self.assertEqual("benchmark-featured.png" in block, bool(chart))
         for panel in chart["cases"] if chart else []:
             native, winner = panel["latency_us"]
-            self.assertIn(f"{native:.2f} → {winner:.2f}", block)
+            self.assertIn(f"{native:.2f} | {winner:.2f}", block)
 
     def test_absolute_measurement_never_becomes_speedup(self):
         entry = dict(api="demo", title="Demo", summary="Fixed case", shape=[16, 128],
@@ -53,8 +56,8 @@ class HomepageGenerationTests(unittest.TestCase):
                    correctness=dict(status="PASS", outputs=[dict(max_abs_error=0)]))
         entry["absolute_us"] = fixed_case_latency(entry, row)
         page = homepage(([entry], ["demo"]))
-        self.assertIn("10.50 μs", page)
-        self.assertNotIn("加速比", page)
+        self.assertIn("| 10.50 |", page)
+        self.assertNotIn("×**", page)
         for changes in (dict(measured_iterations=8), dict(latency_us_median=1), dict(hardware="CPU"),
                         dict(samples_us=[float("nan")] * 20),
                         dict(correctness={"status": "FAIL", "outputs": []})):
@@ -79,8 +82,6 @@ class HomepageGenerationTests(unittest.TestCase):
         rows[-1].update(featured=True, title="demo")
         pending = dict(api="future", summary="future", shape=[1], status="pending")
         page = homepage(([pending, *rows], ["future", *[row["api"] for row in rows]]))
-        page, directory = page.split('id="operators"', 1)
-        self.assertIn("future", directory)
         self.assertNotIn("future", page)
         visible, more = page.split("<details>")
         self.assertIn("/op14/optimization.md", visible)
@@ -103,14 +104,21 @@ class WinnerTests(unittest.TestCase):
         self.assertEqual(result["winner"], "b")
         self.assertEqual(result["latency_us"], [10, 5])
         self.rows[0]["samples_us"] = [2, 2, 2]
-        self.assertEqual(select_best(self.entry, self.rows)["winner"], "native")
+        self.assertEqual(select_best(self.entry, self.rows)["winner"], "b")
+
+    def test_slowdown_is_visible(self):
+        self.rows[0]["samples_us"] = [2, 2, 2]
+        result = select_best(self.entry, self.rows)
+        self.assertEqual(result["latency_us"], [2, 5])
+        entry = dict(self.entry, summary="demo", result=result)
+        self.assertIn("0.40×", homepage(([entry], ["demo"])))
 
     def test_one_api_publishes_only_the_winning_variant(self):
         entry = dict(self.entry, title="Demo", summary="sample", featured=True,
                      result=select_best(self.entry, self.rows))
         page = homepage(([entry], ["demo"]))
-        self.assertEqual(page.count("[`demo`]"), 1)
-        self.assertEqual(page.count("/demo/optimization.md"), 2)
+        self.assertEqual(page.count("/demo/README.md"), 1)
+        self.assertEqual(page.count("/demo/optimization.md"), 1)
         self.assertIn("`b`", render_catalog([entry], ["demo"]))
         self.assertNotIn("`a`", page)
         panels = featured_chart([entry])["cases"]
@@ -120,10 +128,10 @@ class WinnerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing from candidates"):
             select_best(dict(self.entry, candidates=["a"]), self.rows)
 
-    def test_ties_prefer_native_then_catalog_order(self):
+    def test_candidate_ties_follow_catalog_order(self):
         for row in self.rows:
             row["samples_us"] = [5, 5, 5]
-        self.assertEqual(select_best(self.entry, self.rows)["winner"], "native")
+        self.assertEqual(select_best(self.entry, self.rows)["winner"], "a")
         self.rows[0]["samples_us"] = [6, 6, 6]
         self.assertEqual(select_best(self.entry, reversed(self.rows))["winner"], "a")
 

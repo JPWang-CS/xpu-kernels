@@ -28,3 +28,45 @@ class KernelTraceTests(unittest.TestCase):
                 csv.write_text(header + bad, encoding="utf-8")
                 with self.assertRaises(ValueError):
                     list(extract(root))
+
+
+class PairTests(unittest.TestCase):
+    def test_paired_windows_exclude_warmup_and_markers(self):
+        from tools.extract_paired import aggregate
+        cases, tasks = [], []
+
+        def add(name, duration):
+            tasks.append({"Op Name": name, "Task Duration(us)": duration, "Task Type": "AI_CORE",
+                          "Task Start Time(us)": str(len(tasks)), "line": len(tasks) + 2})
+
+        marker = "aclnnInplaceSin_SinAiCore_Sin"
+        for impl in ("torch", "optimized"):
+            cases.append(dict(operator="test", implementation=impl, device="npu", hardware="950DT",
+                              shape=[3], inputs=[[3]], dtype="bfloat16", runtime={}, torch="test",
+                              warmup_iterations=20, measured_iterations=20,
+                              correctness=dict(status="PASS", outputs=[{}])))
+            add("warmup", 200)
+            add(marker, 100)
+            for _ in range(20):
+                if impl == "torch":
+                    add("gather", 2)
+                    add("multiply", 5)
+                else:
+                    add("test", 3)
+                add(marker, 100)
+        rows = list(aggregate("test", cases, reversed(tasks)))
+        self.assertEqual([r["latency_us_median"] for r in rows], [7, 3])
+        with self.assertRaises(ValueError):
+            list(aggregate("test", cases, tasks[:-1]))
+        with self.assertRaises(ValueError):
+            list(aggregate("test", cases, tasks[:2] + tasks[3:]))
+        tasks[2]["Task Type"] = "AI_CPU"
+        with self.assertRaises(ValueError):
+            list(aggregate("test", cases, tasks))
+
+    def test_reject_regression_shapes_as_model_evidence(self):
+        from tools.extract_paired import validate_model_cases
+        with self.assertRaises(ValueError):
+            validate_model_cases("gemm_syrk", [{"shape": [513, 512]}] * 2)
+        with self.assertRaises(ValueError):
+            validate_model_cases("gemm_syrk", [{"shape": [5, 2304, 7168]}] * 2)

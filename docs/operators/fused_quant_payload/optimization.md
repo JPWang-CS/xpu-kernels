@@ -3,13 +3,15 @@
 <!-- BEGIN kernel-matrix -->
 ## Ascend 950DT · BF16
 
-| 输入规模 | 内核耗时中位数 |
-| :--- | ---: |
-| 16×2560 | 3.73 μs |
+PyTorch 依次做掩码、逐行求最大值、缩放、舍入和字节打包。输出与 scale 均逐字节校验。
+
+| 输入规模 | PyTorch (μs) | XPU (μs) | 加速比 |
+| :--- | ---: | ---: | ---: |
+| 16×2560 | 53.19 | 3.70 | 14.39× |
 
 固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。
 
-[逐次样本与精度](../../../results/benchmarks/fused_quant_payload-msprof.jsonl) · [复现方法](../../benchmarking.md#ascend-内核采集矩阵)
+[逐次样本与精度](../../../results/benchmarks/fused_quant_payload-paired.jsonl) · [复现方法](../../benchmarking.md#同卡配对测量)
 <!-- END kernel-matrix -->
 
 原流程分别执行 mask、行量化和 metadata 拼接，产生多个临时张量。融合内核让一个 Vector 核负责一行，在同一次调用中输出完整 payload。
