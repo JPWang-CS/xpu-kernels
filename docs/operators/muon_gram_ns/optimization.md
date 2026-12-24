@@ -1,7 +1,33 @@
-# Muon Gram-NS的优化设计
+# Muon Gram-NS 优化方案
+
+沿短边构造小尺寸对称 Gram 矩阵，缩小每轮 Newton–Schulz 迭代的矩阵乘规模。常驻内核在同一工作区内完成归一化和迭代。
+
+[接口与示例](README.md) · [实测结果](#实测结果) · [精度验证](#精度验证)
+
+## 计算与瓶颈
+
+对每个矩阵先按 Frobenius 范数归一化 `X = g / (norm(g) + 1e-7)`，再迭代五轮 `A = X @ X^T` 与 `X = a * X + (b * A + c * (A @ A)) @ X`，基准路径见[对照实现](../../../src/xpu_kernels/_profile_baselines.py)，msprof 记录为 46 个设备任务。
+
+以 `2304×7168` 为例，沿短边 `2304` 计算 `A = X @ X^T` 只需构造 `2304×2304` 的对称 Gram 矩阵，再乘 `7168` 宽度的 `X`。若沿长边计算，Gram 矩阵会膨胀到 `7168×7168`，元素数接近 9.7 倍。因此高矩阵（行数大于列数）先转置成宽矩阵再沿短边迭代。
+
+原拼接路径在五轮迭代中反复把 `X`、`A`、`A^2` 写回全局内存（GM）再读出，且通用矩阵乘未利用 `X @ X^T` 的对称性。
+
+## 优化方案
+
+主机端 [muon_gram_ns.cpp](../../../csrc/ascend/muon_gram_ns.cpp) 按 `[batch, longDim, shortDim]`（两维均须 64 对齐）通过 `launch_resident` 启动最多 32 组 AIC 与 AIV 核对，并在 GM 分配 128 对齐的临时工作区。
+
+[设备内核](../../../kernels/include/xpu_kernels/muon_gram_ns/kernel.hpp) 进入 [arch35__muon_kernel.hpp](../../../kernels/include/xpu_kernels/muon_gram_ns/arch35__muon_kernel.hpp) 后，由矩阵核（AIC）与向量核（AIV）分工。AIV 负责 128 对齐拷贝（`CopyLogical`）、Frobenius 归一化、系数缩放更新以及谱估计检查。AIC 通过 `GramCube::Run` 计算对称 Gram 乘和多项式矩阵乘，轮间中间平面留在工作区并通过核间同步衔接。
+
+内核根据谱估计和矩阵形状选择近似计算或完整的五轮迭代。
+
+数学上沿短边构造 Gram 矩阵，设备内核则按长边在前、短边在后的连续布局读取数据。实测的两组宽矩阵各有一次输入转置和一次输出转置，连同主内核共 3 个任务。工作区按 128 对齐会增加 GM 临时占用，自适应近似路径也会改变部分舍入结果。
+
+## 实测结果
+
+在 Ascend 950DT 的三组 BF16 形状上，XPU 相对单算子拼接取得 1.92× 至 2.00× 加速。`2304×7168` 由 2814.36 μs（46 个任务）降至 1415.37 μs（3 个任务，1.99×），`1792×3584` 由 1029.70 μs 降至 535.48 μs（1.92×），方阵 `3584×3584` 由 3878.16 μs 降至 1940.63 μs（2.00×）。
 
 <!-- BEGIN kernel-matrix -->
-## Ascend 950DT · BF16
+### Ascend 950DT · BF16
 
 PyTorch 先归一化，再沿短边执行五轮 Newton–Schulz。自适应内核与组合实现使用同一 FP64 参考和容差。
 
@@ -11,39 +37,23 @@ PyTorch 先归一化，再沿短边执行五轮 Newton–Schulz。自适应内�
 | 2304×7168 | 2814.36 | 1415.37 | 1.99× |
 | 3584×3584 | 3878.16 | 1940.63 | 2.00× |
 
-固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。
+校验输出后预热 20 次。表中耗时为 msprof 记录的后续 20 次调用的内核耗时中位数。
 
-[旧版小尺寸回归数据](../../../results/benchmarks/muon_gram_ns-paired.jsonl)
-非方阵逐次累加主内核和必要的转置内核，再取中位数。
+[早期对照数据](../../../results/benchmarks/muon_gram_ns-paired.jsonl)
+非方阵每次调用的耗时包括主内核和转置内核。
 
 [逐次样本与精度](../../../results/benchmarks/muon_gram_ns-model.jsonl) · [复现方法](../../benchmarking.md#模型尺寸)
 <!-- END kernel-matrix -->
 
-## 沿短边迭代
+## 精度验证
 
-将高矩阵转向宽矩阵处理。对每个矩阵按 `g / (norm(g) + 1e-7)` 归一化，范数使用 Frobenius 范数。每轮令 `A = X @ X.mT`，再计算 `X = a * X + (b * A + c * (A @ A)) @ X`。自适应内核根据谱估计和形状选择近似路径或回退五轮。两条路径共用一个算子，近似路径可能改变舍入和结果。
-
-[设备内核](../../../kernels/include/xpu_kernels/muon_gram_ns/kernel.hpp) · [DeepJIT 调度](../../../csrc/ascend/muon_gram_ns.cpp) · [独立参考](../../../src/xpu_kernels/muon_gram_ns_golden.py)
-
-## 验证范围
-
-128×64 的 BF16 高矩阵用于检查方向。FP64 参考按五组固定系数逐轮迭代。冒烟测试不能证明病态矩阵误差上界或训练收敛。
-
-## 补充精度记录
-
-[首组输入的历史记录](../../../results/benchmarks/muon_gram_ns-npu.jsonl)
+[独立参考](../../../src/xpu_kernels/muon_gram_ns_golden.py) 在 CPU 上按五组固定系数以 FP64 逐轮迭代。`128×64` 高矩阵用例核对转置方向，首组历史记录见 [muon_gram_ns-npu.jsonl](../../../results/benchmarks/muon_gram_ns-npu.jsonl)。
 
 | 输出 | 参考类型 | 最大绝对误差 |
 | :--- | :--- | ---: |
 | `y` | float64 | 0.0039353 |
 
-表中误差对应首组固定输入。当前没有相同条件下的原生基线。
-
-### 补充精度检查
-
-分别检查宽矩阵、批量方阵与对齐矩阵，参考在 CPU 上按 FP64 完成五轮迭代。
-
-浮点输出逐元素检查 `abs(y - ref) <= 0.02 + 0.05 * abs(ref)`。两列最大值可能来自不同元素。相对误差统计排除参考值为零的元素。
+补充精度检查覆盖宽矩阵、批量方阵与对齐矩阵，逐元素检查 `abs(y - ref) <= 0.02 + 0.05 * abs(ref)`。两列最大值可能来自不同元素，相对误差排除参考值为零的元素，较大相对误差出现在接近零的非零参考元素处。
 
 | 输入 | 输出 | 最大绝对误差 | 最大相对误差 |
 | :--- | :--- | ---: | ---: |

@@ -1,51 +1,49 @@
-# RMSNorm 优化设计
+# RMSNorm 优化方案
 
-[接口与适用范围](README.md) · [实测结果](#实测结果)
+行宽为 20480 时，把一整行 40 KiB 的 BF16 输入 `x` 留在片上缓冲，供平方和归约与缩放输出复用，这样只需从全局内存读取一次 `x`。
 
-当前优化处理 Ascend 950 上的 BF16 输入，行宽为 20480，行数为 2048 或 4096。主线分段实现先读取 X 计算平方和，得到 `rstd` 后再次读取 X 计算 Y。优化把一整行 BF16 X 留在片上缓冲中，平方和与 Y 都使用这份数据，再根据行数安排预取和输出缓冲。
+[接口与示例](README.md) · [实测结果](#实测结果) · [精度验证](#精度验证)
 
-## 一行数据为什么要使用两次
+## 计算与瓶颈
 
-公式可以按依赖分为两步：
+RMSNorm 按依赖分成归约与缩放输出两步。
 
 $$
 \sum_d x_d^2 \longrightarrow r=\frac{1}{\sqrt{(\sum_d x_d^2)/D+\varepsilon}},
-\qquad (X,r,\gamma)\longrightarrow Y.
+\qquad (x,r,\gamma)\longrightarrow y.
 $$
 
-算平方和时会读完一行，但这时还没有最终的 `rstd`。等整行平方和合并完成后，才能用同一个 `rstd` 计算这一行的输出。原生分段路径将 UB 用于当前分段及计算临时量；输出阶段再读 X。保留整行的作用，是把第二次使用改为读取片上已有数据。
+只有读完一整行 `20480` 个元素才能算出该行唯一的 `rstd`。CANN 主线分段实现把 UB 留给当前分段和临时量，算完 `rstd` 后必须再次从 GM 读入 `x` 计算 `y`。
 
 ![RMSNorm 的整行复用、归约与输出数据流](figures/dataflow.png)
 
-GM 是设备全局内存，UB 是 Vector 核内的片上缓冲。MTE2 将数据搬入 UB；Vector 完成平方和、开根号、除法与乘法；MTE3 写回 Y 和汇总后的 rstd。图中的第二条 X 箭头表示复用同一行，横向距离不表示设备耗时。
+图中 GM 为全局内存，UB 为 Vector 核内片上缓冲，MTE2 搬入数据，Vector 完成归约与缩放，MTE3 写回 `y` 和 `rstd`。第二条 `x` 箭头表示复用片上已有行。
 
-## 先算空间，再决定怎样保留 X
+只计 `x` 与 `y`（忽略 `gamma`、`rstd` 与缓存命中），BF16 两遍读 `x` 加写一遍 `y` 的理论请求量为 `6MD`，留整行后降为 `4MD`。`2048×20480` 由 240 MiB 降至 160 MiB，`4096×20480` 由 480 MiB 降至 320 MiB，理论流量比为 1.5×。
 
-20480 个 BF16 元素占 `20480×2=40960` 字节，即 **40 KiB**。同样宽度的 FP32 临时数组占 80 KiB。优化保留 BF16 X，计算到哪里就把相应数据转换到寄存器中的 FP32，避免额外保留整行 FP32 X。
+## 优化方案
 
-统一缓冲区预算如下。KiB 按 1024 字节计算。
+### 40 KiB 行槽与片上预算
+
+一行 `20480` 个 BF16 元素正好占 `20480 × 2 = 40960` 字节（40 KiB），换成 FP32 则要占 80 KiB。核内选择按 BF16 保留整行 `x`，算到对应分段时再在寄存器内转 FP32，从而把多个 `x` 行槽、`gamma` 与 `y` 缓冲全部放进 204.75 KiB 的 UB 预算中（KiB 按 1024 字节计）。
 
 | 缓冲用途 | M=2048 | M=4096 |
 |---|---:|---:|
-| X 行槽 | 2×40 KiB | 3×40 KiB |
+| x 行槽 | 2×40 KiB | 3×40 KiB |
 | gamma | 40 KiB | 40 KiB |
-| Y 输出缓冲 | 2×40 KiB | 2×20 KiB |
+| y 输出缓冲 | 2×40 KiB | 2×20 KiB |
 | 归约工作区、三级小计、rstd 等 | 4.75 KiB | 4.75 KiB |
 | 合计 | **204.75 KiB** | **204.75 KiB** |
 
-两种配置使用相同的总空间。M=4096 将两个 Y 缓冲从整行改为半行，省下 40 KiB，用于第三个 X 槽。这个槽可以保存更后面的一行，使搬入工作更早发出。
-
-主机侧按行数选择配置，计算公式和归约顺序共用：
+`M=4096` 将两个 `y` 缓冲从整行缩成半行，腾出 40 KiB 放第三个 `x` 行槽以提前发出后续行搬运。每次启动 64 个 Vector 核，每核分别处理 32 行或 64 行，进入行循环前每核只加载一次 `gamma`。主机侧路由见 [csrc/ascend/rms_norm.cpp](../../../csrc/ascend/rms_norm.cpp) 与 [kernel.hpp](../../../kernels/include/xpu_kernels/rms_norm/kernel.hpp)。
 
 ```cpp
 const int slots = rows == 2048 ? 2 : 3;
 ```
 
-每次启动使用 64 个 Vector 核。2048 行对应每核 32 行，4096 行对应每核 64 行；每核负责一段连续行。gamma 在每核进入行循环前加载一次，供这些行共用。
+### 行槽预取与消费顺序
 
-## 预取怎样与计算衔接
-
-两行槽配置先搬入第一行，再在处理当前行时发出下一行的搬入。三行槽配置先准备前两行，循环中提前搬入第三行。三行槽的关键代码是：
+两行槽先搬第 0 行，处理当前行时发出下一行搬入。三行槽先准备前两行，循环内提前发出第三行搬入，给 MTE2 搬运和 Vector 计算留出重叠窗口。
 
 ```cpp
 CopyInX(nextRow++);  // prime row 0
@@ -60,9 +58,7 @@ while (rstdCount < rowWork) {
     }
 ```
 
-以当前处理第 0 行为例：第 0 行已经取到 `xLocal`，第 1 行在另一个槽位里，第 2 行的搬运也已发出。随后 Vector 用第 0 行算平方和及 Y。MTE2 和 Vector 是不同的硬件管线，这样的提交顺序给两者留下重叠机会。
-
-行槽仍需遵守使用顺序。当前 X 行既用于归约，也用于 Y，完成这两个消费者后才能释放：
+当前行 `xLocal` 必须依次完成平方和归约和 `y` 计算两个消费者后才释放回队列，行内依赖顺序保持不变。
 
 ```cpp
 ComputeFormerForRow(currentWork, xLocal);
@@ -73,19 +69,15 @@ ComputeYForRow(xLocal, gammaLocal, currentWork, rstdCount);
 inQueueX.FreeTensor(xLocal);
 ```
 
-队列负责搬运和消费者之间的同步。增加槽位改变的是能够提前准备多少行；每行的 `平方和 → rstd → Y` 依赖保持不变。
+### 分段归约与 Vector 侧 rstd 打包
 
-## 整行保留与分段归约是两件事
+整行 `x` 留在 UB 后，平方和归约沿用已验证的三段切分顺序，三段之和恰好覆盖 `20480` 个元素。
 
-X 整行留在 UB 后，归约仍按原来的分段顺序处理：
-
-| X 范围 | 元素数 | 代码中的归约参数 |
+| x 范围 | 元素数 | 代码中的归约参数 |
 |---|---:|---:|
 | `[0,8192)` | 8192 | `powerSplit=4096` |
 | `[8192,12288)` | 4096 | `powerSplit=4096` |
 | `[12288,20480)` | 8192 | `powerSplit=8192` |
-
-对应代码保留了三个处理调用及小计合并的位置：
 
 ```cpp
 ComputeFormerHandle(tempLocal, xLocal, workLocal, 0, 0, 8192, 4096);
@@ -97,11 +89,7 @@ ComputeMultiLevelReduce(level1Local, level2Local, level3Local, level1, level2, l
 ComputeFormerHandle(level1Local, xLocal, workLocal, 12288, level1, 8192, 8192);
 ```
 
-`8192+4096+8192` 是处理这行数据的顺序，三个区间恰好覆盖 20480 个元素。每段生成的小计写入 level 缓冲，再按既定层次合并成整行平方和。留整行减少了全局内存读数；保留这条归约路径则延续已验证的累加顺序。
-
-## rstd 直接保留在 Vector 路径中
-
-整行平方和得到后，先乘 `1/D`，加 epsilon，再执行 `sqrt` 与除法：
+求得整行平方和后，Vector 管线直接算出 `rstd`，一份留给本行 `y` 计算，另一份按行写入打包缓冲 `resultRows`，整批行结束后统一写回 GM，省去逐行在 Vector 与 Scalar 间交接。
 
 ```cpp
 Muls(srcReg, srcReg, avgFactor, maskReg);
@@ -113,13 +101,9 @@ DataCopy(rstdLocalAddr, dstReg, maskReg);
 DataCopy<float, StoreDist::DIST_FIRST_ELEMENT_B32>(resultRowsAddr + row, dstReg, maskOne);
 ```
 
-最后两次写入保存的是同一个 `rstd`：一份供当前行的 Y 计算读取，另一份写入按行打包的 rstd 缓冲。整批行处理完，再写回这个缓冲。这样减少了逐行取出标量、写回标量以及 Vector 与 Scalar 之间交接的步骤。
+### 输出缓冲与预转取舍
 
-## Y 为什么有整行和半行两种写法
-
-Y 阶段把保留的 X、gamma 和当前行的 rstd 送入 `ComputeLatterY`。该函数将 X 和 gamma 转为 FP32，按 `X×rstd`、再乘 gamma 的顺序计算，最后转换到 BF16。
-
-两行槽配置每次输出 20480 个元素；三行槽配置每次输出 10240 个元素，一行分两次完成。分段只改变输出缓冲的大小和搬运次数，每个元素仍应用同一个 rstd。调用和写出顺序为：
+`ComputeLatterY` 将 `x` 与 `gamma` 转为 FP32，按 `x * rstd` 再乘 `gamma` 计算后转回 BF16。两行槽一次写出整行 `20480` 元素，三行槽分两次每次写出半行 `10240` 元素。
 
 ```cpp
 ComputeLatterY<DX, DG>(xView, gammaView, yLocal, rstdLocal, 0, calCount,
@@ -130,51 +114,24 @@ DataCopyImpl<DX>(yGm[static_cast<uint64_t>(row) * numCol + offset], yLocal, 1, c
 outQueueY.FreeTensor(yLocal);
 ```
 
-因此，三行槽配置用较小的 Y 缓冲换取更早的 X 预取。它增加了 Y 的分段次数，收益取决于这笔交换在目标行数下能否减少等待。最终按两个目标 shape 分别选择配置。
-
-## 从流量估算看收益来源
-
-先只计算 X 和 Y，省略 gamma、rstd 与缓存命中影响。BF16 每元素 2 字节：
-
-$$
-B_{\text{分段两遍读X}}\approx 6MD,
-\qquad B_{\text{保留X}}\approx 4MD.
-$$
-
-对 2048×20480，读两遍 X、写一遍 Y 对应 240 MiB，保留 X 后对应 160 MiB；4096×20480 则由 480 MiB 降到 320 MiB。这是程序请求的数据量估算，实际 HBM 流量还取决于缓存。
-
-只按这部分流量比较，比值为 1.5。实测的完整实现同时包含 rstd 打包、预取和 Y 缓冲调整，收益应结合这些改动一起解释。下面的 msprof 结果衡量设备内核，设备流水用于观察搬运、计算及等待的分布。
-
-## 归约精度决定哪些方案保留
-
-归约的加法顺序会影响 FP32 舍入。此前尝试用四条或八条较长累加链收集平方和；42 组测试中，两种方案都在 5 组输入的 `rstd` 上未通过标准 2.1，其最大 RMSE 误差比约为 4.70 和 2.20。这两种长链实现没有纳入最终配置。
-
-最终实现保留已验证的分段归约顺序，并分别检查 BF16 Y 和 FP32 rstd。输出 Y 转为 BF16 后可能掩盖部分 rstd 变化，因此两个输出各自验收。
-
-gamma 预转为 FP32 会额外占用 40 KiB UB，整行 FP32 X 则额外占用 80 KiB。它们都要与预取槽位、Y 缓冲竞争片上空间。当前设计优先消除第二遍 X 读取并保留搬运流水，gamma 在计算时转换；这些预转方法保留为设计讨论项。
+三行槽增加了 `y` 的分段搬出次数以换取更早预取。`gamma` 和 `x` 都按 BF16 保存，转成 FP32 后每行会多占 40 KiB。优化路径仅覆盖 Ascend 950 连续 BF16、`D=20480`、`M∈{2048, 4096}`、`eps=1e-5`，其余输入回落 CANN 主线。
 
 ## 实测结果
+
+在 Ascend 950DT 上对比 CANN 原生实现与本库实现，`2048×20480` 由 82.89 μs 降至 51.27 μs（1.62×），`4096×20480` 由 202.72 μs 降至 106.31 μs（1.91×）。
 
 ![RMSNorm 原生与优化的同条件内核耗时](../../assets/benchmark-rmsnorm.png)
 
 <!-- BEGIN measured-performance -->
 
-**Ascend950DT_9582 · BF16 · μs/次**。原生实现调用测试时 CANN 包中的 `torch_npu.npu_rms_norm`，优化实现通过本库公开的 `rms_norm` 入口调用。
+### Ascend 950DT · BF16
+
+CANN 原生实现调用 `torch_npu.npu_rms_norm`，本库调用 `rms_norm`。两者共用输入，各预热 20 次，取后续 20 次 msprof `Task Duration(us)` 的中位数。对应内核为 `RmsNorm` 和 `rms_norm`，耗时单位为 μs。
 
 | Shape | 原生 | 优化 | 加速比 |
 |---|---:|---:|---:|
 | 2048 × 20480 | 82.89 | 51.27 | 1.62× |
 | 4096 × 20480 | 202.72 | 106.31 | 1.91× |
-
-### 测量条件
-
-原生与优化实现使用同一份输入，分别对照参考输出。各预热 20 次，随后取 20 次 msprof `Task Duration(us)` 的中位数。采集到的内核分别为 `RmsNorm` 和 `rms_norm`。
-
-### 数值与适用范围
-
-公式为 `rstd = 1/sqrt(mean(X²)+eps)`、`Y = cast(X*rstd*gamma)`，最后转换到输入精度。42 组输入共 84 项输出检查通过精度标准 2.1；其中 12 组执行目标优化，30 组执行主线。FP64 参考值由精确 BF16 输入重新计算，GPU 标杆来自已保存的同输入 NVIDIA L20X 实跑结果。
-
-`M=2048` 使用两个 X 行槽与整行 Y；`M=4096` 使用三个 X 行槽与两段 Y。其他输入由 CANN 主线处理。完整接口见 [RMSNorm](README.md)。
 
 ### 复现
 
@@ -182,6 +139,12 @@ gamma 预转为 FP32 会额外占用 40 KiB UB，整行 FP32 X 则额外占用 8
 python -m xpu_kernels.profile_matrix --operator rms_norm --output runs/profile/rms_norm
 ```
 
-[内核样本](../../../results/benchmarks/rms_norm-msprof.jsonl) · [精度检查结果](../../performance/data/rmsnorm-cann-precision21.json) · [测量方法](../../benchmarking.md)
+[内核样本](../../../results/benchmarks/rms_norm-msprof.jsonl) · [测量方法](../../benchmarking.md)
 
 <!-- END measured-performance -->
+
+## 精度验证
+
+归约加法顺序会影响 FP32 舍入。此前尝试的四链和八链长累加方案，在 42 组测试中各有 5 组输入的 `rstd` 未过精度标准 2.1，最大 RMSE 误差比分别约为 4.70 和 2.20，因此未保留。
+
+最终实现沿用 `8192 + 4096 + 8192` 三段归约，并对 BF16 `y` 和 FP32 `rstd` 分别验收，防止 `y` 转回 BF16 掩盖 `rstd` 偏差。42 组输入（12 组优化、30 组主线，共 84 个输出）对照 FP64 参考值与同输入 NVIDIA L20X 实跑结果全部通过精度标准 2.1，结果见 [rmsnorm-cann-precision21.json](../../performance/data/rmsnorm-cann-precision21.json)。

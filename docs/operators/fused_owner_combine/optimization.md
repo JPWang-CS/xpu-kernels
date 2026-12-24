@@ -1,7 +1,41 @@
-# 按 token 加权合并：设计与数据流
+# Owner Combine 优化方案
+
+每个核负责一个 token，用片上的 FP32 累加器按槽位顺序汇总 8 路专家输出与权重的乘积，省去中间 gather 与乘积张量的显存往返。
+
+[接口与示例](README.md) · [实测结果](#实测结果) · [精度验证](#精度验证)
+
+## 计算与瓶颈
+
+两张卡各负责 128 个专家。每个 token 选出 8 个专家，每个专家返回 2560 个 BF16 元素。
+
+[PyTorch 对照实现](../../../src/xpu_kernels/_profile_baselines.py)先由 `topk_ids // 128` 算出归属卡，再用 `gather` 拼出 `16×8×2560` 的 BF16 张量，转 FP32 乘权重后沿 `top_k` 维求和，最后按掩码清零并转回 BF16。
+中间的 `16×8×2560` 收集张量和 FP32 乘积张量都要写回全局内存（GM）再读出。
+
+![量化打包、固定槽位与加权合并的数据流](../fused_quant_payload/figures/dataflow.png)
+
+图中 K1、K2、K3 对应 `fused_quant_payload`、`fused_send_slots`、`fused_owner_combine`。
+
+## 优化方案
+
+[设备内核](../../../kernels/include/xpu_kernels/fused_owner_combine/kernel.hpp) 启动 16 个 Vector 核，核号 `t` 对应 token 索引。主机侧校验与调度见 [csrc/ascend/fused_owner_combine.cpp](../../../csrc/ascend/fused_owner_combine.cpp)。
+
+每核先将本 token 的 8 个 `topk_ids`、8 个 FP32 `topk_weights` 和 1 字节 `active_mask` 搬入统一缓冲区（UB），并在 `calcBuf` 划分 3 段 FP32 缓冲（共 30720 字节）存放累加器 `accUb`、当前槽位 `vUb` 和乘积 `prodUb`。
+
+`accUb` 清零后，核内按 `k = 0..7` 依次计算 `owner = (act ? ids[k] : 0) / 128`，直接从 GM 读入 `received_slots[owner, t, k, :]` 的 5120 字节并转为 FP32。
+
+```cpp
+AscendC::Muls(prodUb, vUb, w[k], h); // each product rounds to FP32
+AscendC::Add(accUb, accUb, prodUb, h); // then add in slot order
+```
+
+每路先用 `Muls` 乘标量权重并独立舍入到 FP32，再用 `Add` 按槽位顺序 `k = 0..7` 累加，不合并为 FMA 也不改树形归约，用于匹配原 helper 的逐槽顺序舍入。8 路完成后，活动行经 `CAST_RINT` 转回 BF16 写出 5120 字节，非活动行直接填 0 写出。输入队列 `slotInQue` 当前为单缓冲，未做双缓冲预取。
+
+## 实测结果
+
+在 Ascend 950DT BF16 `2×16×8×2560` 输入上，单算子拼接（11 个设备任务）中位数为 32.59 μs，融合内核（1 个设备任务）为 3.54 μs，加速 9.21×。
 
 <!-- BEGIN kernel-matrix -->
-## Ascend 950DT · BF16
+### Ascend 950DT · BF16
 
 PyTorch 按专家编号确定来源，再使用 gather 取回槽位，按 FP32 权重做归约并转回 BF16。
 
@@ -9,41 +43,18 @@ PyTorch 按专家编号确定来源，再使用 gather 取回槽位，按 FP32 �
 | :--- | ---: | ---: | ---: |
 | 2×16×8×2560 | 32.59 | 3.54 | 9.21× |
 
-固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。
+校验输出后预热 20 次。表中耗时为 msprof 记录的后续 20 次调用的内核耗时中位数。
 
 [逐次样本与精度](../../../results/benchmarks/fused_owner_combine-paired.jsonl) · [复现方法](../../benchmarking.md#同卡配对测量)
 <!-- END kernel-matrix -->
 
-原流程先创建 owner 索引，再 gather 两路结果、转 FP32、加权和归约。融合内核让一个 Vector 核处理一个 token，UB 中保留累加器、当前专家向量和乘积。
+### 历史整网部署区间
 
-```cpp
-AscendC::Muls(prodUb, vUb, w[k], h); // each product rounds to FP32
-AscendC::Add(accUb, accUb, prodUb, h); // then add in slot order
-```
-
-上面的实际代码先用标量权重乘向量，再更新累加器。迁移未改为树归约或 FMA。逐槽结果从全局内存进入 UB，乘权重后更新 FP32 累加器，最后转 BF16 写回。
-
-## 在 MoE 中的位置
-
-![量化打包、固定槽位与加权合并的数据流](../fused_quant_payload/figures/dataflow.png)
-
-图中的 K1、K2、K3 是原实验的三个阶段，依次对应 `fused_quant_payload`、`fused_send_slots`、`fused_owner_combine`。图展示源码数据流；AllGather、原 routing、专家计算和 AllToAll 位于三个接口之间，由组合示例连接。
-
-## 迁移与数值约定
-
-迁移保留 Ascend C 计算主体，将 OPP 的 tiling 指针读取改成 DeepJIT 入口参数构造局部 tiling 结构。Host 层验证 shape、dtype、布局、设备和输出别名，并沿用 PyTorch 当前设备与 stream；构建产物和 JIT 缓存写入项目目录。
-
-独立参考用于核对布局与数值。`fused_owner_combine_golden(..., fp64=True)` 给出未转 BF16 的 FP64 数学结果；默认参考保留逐槽 FP32 舍入。CPU 参考与打包路径已通过，NPU 新 JIT 路径和 GPU 双标杆进入后续验证。
-
-## 历史测量范围
-
-原实验把固定容量集合通信、三个融合内核、独立专家并行（EP）通信组和图模式适配一起测量。
-
-下面是盘古 92B 原整网组合方案的设备业务区间。模型使用 INT8 专家权重和 BF16 hidden，设备为同机双 Ascend 910B3，TP2/DP1/EP2、MTP3、并发 1、FULL_DECODE_ONLY。正式采样窗口内，从首个设备任务开始到最后一个设备任务结束，原生与组合路径各采集一次；取两 rank 中较长的区间，单位秒。
+原实验把固定容量集合通信、三个融合内核、独立专家并行（EP）通信组和图模式适配合并测量。以下为盘古 92B（INT8 专家权重、BF16 hidden）在双 Ascend 910B3（TP2/DP1/EP2、MTP3、并发 1、FULL_DECODE_ONLY）上的设备业务区间。正式窗口内原生与组合路径各采一次，取两卡较长区间，单位秒。
 
 ![MoE 原部署与组合路径的历史设备区间](../../assets/benchmark-moe.png)
 
-图中选择 S3、S6、S8、S9 四个输入/输出组合，灰色为原生路径，绿色为固定容量组合路径。数据来自历史官方 msprof `task_time` CSV 区间，固定容量集合通信、三个融合内核、独立专家并行（EP）通信组和图适配均包含在设备业务区间内。详细验证状态见下表。
+图中展示 S3、S6、S8、S9 四组组合，灰色为原生路径，绿色为固定容量组合路径，数据来自历史官方 msprof `task_time` CSV 区间。完整 5 组记录见下表，原始文件见 [moe-fixed-capacity-historical.jsonl](../../../results/benchmarks/moe-fixed-capacity-historical.jsonl)。
 
 | 输入 / 输出 token 数 | 原生路径（s） | 组合路径（s） |
 |---|---:|---:|
@@ -53,7 +64,9 @@ AscendC::Add(accUb, accUb, prodUb, h); // then add in slot order
 | 188 / 4096 | 272.88 | 91.25 |
 | 15999 / 128 | 29.68 | 20.73 |
 
-## 验证记录
+## 精度验证
+
+[独立参考](../../../src/xpu_kernels/fused_owner_combine_golden.py) 默认按 `k = 0..7` 逐槽 FP32 舍入顺序计算，传入 `fp64=True` 时给出未转 BF16 的 FP64 数学结果。固定输入 `2×16×8×2560` 在 Ascend 950DT 上通过逐输出参考校验。
 
 | 项目 | 状态 |
 |---|---|

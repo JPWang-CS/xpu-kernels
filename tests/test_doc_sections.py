@@ -11,6 +11,17 @@ spec.loader.exec_module(sections)
 
 
 class DocumentSectionTests(unittest.TestCase):
+    def test_operator_guide_structure(self):
+        for path in (ROOT / "docs/operators").glob("*/optimization.md"):
+            with self.subTest(operator=path.parent.name):
+                text = path.read_text(encoding="utf-8")
+                headings = [line[3:] for line in text.splitlines() if line.startswith("## ")]
+                self.assertEqual(headings, ["计算与瓶颈", "优化方案", "实测结果", "精度验证"])
+                results = text.split("## 实测结果", 1)[1].split("## 精度验证", 1)[0]
+                if "<!-- BEGIN " in text:
+                    self.assertIn("<!-- BEGIN ", results)
+                    self.assertIn("<!-- END ", results)
+
     def test_measurement_update_preserves_design_and_trailing_text(self):
         parent = ROOT / "tmp"
         parent.mkdir(exist_ok=True)

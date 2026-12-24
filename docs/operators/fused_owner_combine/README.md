@@ -35,6 +35,6 @@ python -m xpu_kernels.cli test --device npu --operator fused_owner_combine
 
 三个内核从原固定容量 MoE 路径迁入，公开接口面向固定 BF16 小批量 NPU 路径。CLI 已接入 `build`、`example` 和 `test`；950DT 上的独立内核已通过固定输入对照并采集耗时。图模式和完整通信路径仍需单独验证。
 
-组合测量与精度状态见[验证记录](optimization.md#验证记录)。
+[整网实验](optimization.md#历史整网部署区间) · [精度验证](optimization.md#精度验证)
 
 设计、数据流和历史测量见[优化说明](optimization.md)。完整通信与专家计算组合见仓库的 `examples/moe_fixed_capacity.py`，调用方提供预先建立的专用 EP 通信组和专家计算函数。

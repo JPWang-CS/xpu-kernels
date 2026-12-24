@@ -1,62 +1,48 @@
-# Benchmark records
+# 基准记录索引
 
-Each `xpu-kernels bench` run writes one JSONL file here. Keep the raw records with the hardware name, device index, shape, dtype, software versions, Event timing method, warmup/batch parameters, per-batch samples, and matching historical best. Golden is recorded as a correctness reference only. Native PyTorch/torch_npu RMSNorm is optional (`--native-reference`).
+[内核实测](../../docs/performance/kernel-matrix.md) · [同卡配对](#同卡配对对照) · [历史实验](../../docs/performance/README.md) · [采集方法](../../docs/benchmarking.md)
 
-Schema 3 identifies `operator` and `implementation`, and records correctness status, maximum absolute error and tolerances. GPU implementations are `cuda`, `triton` and `torch` (GPU primitive composition); NPU uses `ascendc`. Historical best matches operator, implementation, device, hardware, shape, dtype, software and timing settings. Legacy schema 2 GPU records represent Triton; NPU records represent Ascend C.
+每次运行 `xpu-kernels bench` 会在本目录写入一个 JSONL 文件，保留设备型号、卡号、形状、数据类型、软件版本、计时方式、预热与批次参数、逐批样本以及同条件历史最优。独立参考实现用于检查输出。原生 PyTorch 或 `torch_npu` RMSNorm 通过 `--native-reference` 启用。
 
-The v2 files contain 48 shapes and three dtypes: 432 GPU rows and 144 NPU rows. All 576 rows passed the independent golden check. The [performance table](../../docs/performance/README.md) is generated directly from these files. The v1 records remain unchanged.
+Git 仅跟踪脱敏后的精简 JSONL 与本索引，profiler 原始轨迹、编译输出和临时构建文件保留在忽略目录中。
 
-Only sanitized, compact JSONL and this schema note are intended for Git. Profiler traces, compiler output, and temporary build files remain ignored.
+## 历史 RMSNorm Event 记录（Schema 2 与 Schema 3）
 
-## CANN mainline comparisons
+Schema 3 标明 `operator` 与 `implementation`，并记录正确性状态、最大绝对误差和容差。GPU 实现为 `cuda`、`triton`、`torch`（GPU 单算子拼接），NPU 实现为 `ascendc`。历史最优按算子、实现、设备、硬件型号、形状、数据类型、软件版本与计时条件匹配。早期 Schema 2 记录中 GPU 对应 Triton，NPU 对应 Ascend C。
 
-`rmsnorm-npu-mainline.jsonl`: 48 shapes x 3 dtypes x 2 implementations, 288 records. Schema4 records each implementation independently, including output allocation policy. NPU native and Ascend C both allocate outputs per call. Each uses its own documented numerical reference because Pangu and CANN RMSNorm differ in intermediate casting. Historical comparisons must match output allocation and timing settings as well as software/device identity.
+v2 文件覆盖 48 个形状与 3 种精度，含 432 条 GPU 记录（`rmsnorm-gpu-v2.jsonl`）和 144 条 NPU 记录（`rmsnorm-npu-v2.jsonl`），共 576 项全部通过独立 golden 校验。[预分配输出性能表](../../docs/performance/rmsnorm-preallocated.md) 由这两份文件生成，v1 记录（`rmsnorm-gpu-v1.jsonl`、`rmsnorm-npu-v1.jsonl`）原样保留。
 
-`mhc-post-backward-npu-mainline.jsonl`: 16 BF16 TND/BSND shapes, CANN mainline native and final optimized, 32 Event records. Both allocate four outputs per call. Correctness samples boundary/interior tokens with independent CPU FP64 equations; representative full-output tests also run on the device.
+## CANN 主线对照记录
 
-`mhc-post-backward-msprof.jsonl`: the same 16 shapes and two implementations, official msprof MIX_AIC Task Duration(us). Each row retains five post-warmup samples and links a compact public CSV preserving all25 launches, Task IDs, stream, shape and source row. Public performance tables use these kernel medians.
+- `rmsnorm-npu-mainline.jsonl` 包含 48 个形状 × 3 种精度 × 2 种实现共 288 条 Schema 4 记录，按实现独立记录输出分配策略。NPU 原生与旧版 Ascend C 均逐调用分配输出，由于盘古与 CANN 的中间精度转换顺序不同，各自使用对应数值参考。
+- `mhc-post-backward-npu-mainline.jsonl` 包含 16 个 BF16 TND/BSND 形状，覆盖 CANN 主线原生与最终优化实现共 32 条 Event 记录。两端每次调用分配四个输出，用独立 CPU FP64 公式抽检边界与内部 token，代表形状另做全量输出设备测试。
+- `mhc-post-backward-msprof.jsonl` 覆盖相同 16 个形状和两种实现，记录官方 msprof `MIX_AIC` 的 `Task Duration(us)`。每行保留预热后的 5 次样本，并关联公开 CSV（保留全部 25 次 launch、Task ID、stream、形状与源行号），公开性能表采用其中的内核耗时中位数。
+- 历史文件 `mhc-post-backward-history.jsonl`、`mhc-post-backward-a1b-paired.jsonl` 以及早期迁移 Event 文件保留了私有前代实现与初始安装记录，不作为当前 CANN 主线基线。
 
-The historical `mhc-post-backward-history.jsonl` and `mhc-post-backward-a1b-paired.jsonl` describe earlier private implementations; their predecessor columns record those earlier routes. The CANN mainline baseline is recorded in the mainline files below. The initial migration Event file is retained as a separate installation/run record.
+## GPU 主线与 NCU 记录
 
-## GPU mainline records
+- `rmsnorm-gpu-mainline.jsonl` 包含 BF16 下 48 个形状 × 4 种实现（`cuda`、`triton`、`torch` 单算子拼接、PyTorch `native`）共 192 条 Schema 4 记录。采集时开启 `--native-reference`，四种实现均逐调用分配输出（拼接路径同步创建中间张量），全部通过正确性检查。
+- `mhc-post-backward-gpu-tilelang.jsonl` 覆盖与 NPU 相同的 16 个 BF16 形状与输入分布（各设备独立生成张量），记录 TileLang 实现的 16 条 Event 样本。每条包含 6 个 token 的 FP64 抽检、逐调用分配输出、20 次预热和 10 批 × 50 次采样，全部通过校验。
+- `mhc-post-backward-gpu-ncu.jsonl` 保存 `mhc_post_bwd_cuda_kernel` 在 16 个形状上的 Nsight Compute 摘要（kernel replay、`gpu__time_duration.sum`），每组剔除 20 次预热后保留 5 次样本，全部 400 次 launch 存于 [mhc-gpu-tilelang.csv](../../docs/performance/data/mhc-gpu-tilelang.csv)。
 
-`rmsnorm-gpu-mainline.jsonl`: BF16, 48 shapes and four implementations (`cuda`, `triton`, `torch` composition, and PyTorch `native`), 192 schema 4 records. Run with `--native-reference`; all four implementations allocate their output per call, matching the NPU native comparison policy. The GPU composition also creates its intermediate tensors per call. All implementation correctness checks passed.
+绝对耗时对照图见 [RMSNorm](../../docs/assets/benchmark-rmsnorm.png) 与 [mHC Post Backward](../../docs/assets/benchmark-mhc.png)，跨设备完整表格见 [性能记录索引](../../docs/performance/README.md) 与 [mHC 优化方案](../../docs/operators/mhc_post_backward/optimization.md)。
 
-`mhc-post-backward-gpu-tilelang.jsonl`: BF16, the same 16 shape/dtype/distribution cases as the NPU matrix, one TileLang implementation and 16 Event records. Each device creates its own input tensors. Each record includes six-token FP64 golden samples, output allocation per call, 20 warmups, 10 batches and 50 calls per batch; all correctness checks passed.
+## 历史 MoE 整网部署区间
 
-`mhc-post-backward-gpu-ncu.jsonl`: 16 per-shape NCU summaries for `mhc_post_bwd_cuda_kernel`, using kernel replay and `gpu__time_duration.sum`; each summary contains five measured samples after 20 warmups. [mhc-gpu-tilelang.csv](../../docs/performance/data/mhc-gpu-tilelang.csv) preserves all 400 warmup and measured launches across the 16 shapes. The NCU correctness samples and matching Event results passed.
+`moe-fixed-capacity-historical.jsonl` 归档了双卡 Ascend 910B3 盘古 92B（INT8 专家权重、BF16 hidden）上的 5 组对比记录，记录类型为 `historical_model_device_interval`，独立于单算子 Schema。每组原生与组合路径各采一个正式窗口，取官方 msprof `task_time` 整网设备业务区间（两卡较慢一侧，保留原始微秒小数）。
 
-The absolute-latency figures are [RMSNorm](../../docs/assets/benchmark-rmsnorm.png) and [mHC Post Backward](../../docs/assets/benchmark-mhc.png). Their independent panels compare matching shape, dtype and input distribution on each device; each device generates its own random inputs. The [historical RMSNorm tables](../../docs/performance/README.md) and [mHC measurements](../../docs/operators/mhc_post_backward/optimization.md) contain the full cross-device matrices. Historical benchmark JSONL files above remain unchanged.
+组合路径包含固定容量通信、三个融合内核、独立专家并行通信组与图模式适配，统计口径为整网设备业务区间，与单算子 DeepJIT 内核实测分开存放。记录保留逐用例输出证据，其中 `suite_precision=UNRESOLVED_S7_TOKEN_MISMATCH` 标注尚未解决的长输出差异，`precision_21=NOT_RUN` 标注当前精度标准 2.1 状态，该文件不参与单算子历史最优匹配。
 
-## Historical MoE deployment intervals
+## DeepJIT 固定输入冒烟记录
 
-`moe-fixed-capacity-historical.jsonl` contains five archived comparisons from a
-two-card Ascend 910B3 Pangu 92B deployment with INT8 expert weights and BF16 hidden states. These records use
-`record_kind=historical_model_device_interval`, separate from the operator
-benchmark schemas above. Each arm has one formal window. The durations are
-whole-model device business intervals from official msprof task-time data,
-taking the slower rank; the original decimal microseconds are retained.
-
-The candidate combines fixed-capacity communication, three fused kernels, a
-dedicated expert-parallel group and graph adaptation. The timing object is the
-whole-model device business interval; individual-kernel and migrated DeepJIT
-measurements use their own records. Per-case output evidence is retained, and
-`suite_precision=UNRESOLVED_S7_TOKEN_MISMATCH` records the unresolved
-long-output failure. These rows remain outside the operator historical-best
-matcher; `precision_21=NOT_RUN` records the current acceptance state.
-The homepage converts selected durations to seconds with the shared renderer.
-
-
-## DeepJIT 固定输入
-
-文件名为 `<api>-npu.jsonl`，记录类型为 `deepjit_operator_smoke_bench`。每条记录包括输入形状、运行环境、非默认流逐输出误差和 10 批 Event 单次耗时。这些记录仅用于历史调用开销分析。缺少原生对照时不计算加速比。具体输入和验证边界见[各算子说明](../../docs/operators/README.md)。
+文件名为 `<api>-npu.jsonl`，记录类型为 `deepjit_operator_smoke_bench`。每条记录保存输入形状、运行环境、非默认流逐输出误差和 10 批 Event 单次耗时，仅作历史调用开销参考，缺少原生对照时不计算加速比。具体输入与边界见[各算子说明](../../docs/operators/README.md)。
 
 ## Ascend 950DT 内核实测
 
-原始单算子记录保存在 `*-msprof.jsonl`。九项记录包含固定输入的参考误差、内核名、CSV 行号和 20 次测量。Muon 的非方阵用时包括必要的布局变换。mHC Post Backward 沿用已有的 16 组 NPU 与 GPU 记录。详见[采集方法](../../docs/benchmarking.md#ascend-内核采集矩阵)。
+单算子 msprof 原始记录存于 `*-msprof.jsonl`。9 项记录保存固定输入的参考误差、内核名、CSV 行号和 20 次测量样本，其中 Muon 非方阵耗时包含必要的布局转置，mHC Post Backward 沿用 16 组 NPU 与 GPU 记录。采集流程见[采集方法](../../docs/benchmarking.md#ascend-内核采集矩阵)。
 
-## 同卡对照
+## 同卡配对对照
 
-首页按 [算子清单](../../tools/operator_catalog.json) 选择记录。RMSNorm 与 mHC Post Backward 对照 CANN。其它算子使用 `*-paired.jsonl` 或 `*-model.jsonl`，同一进程内先测基线再测本库。实际执行的 CANN 原生算子和单算子拼接分别标注。每条记录含设备任务序列、各调用分隔符的 CSV 行号、逐次耗时、误差与环境。训练算子的小尺寸与尾块用例仅保留在回归记录中。详见[模型尺寸与方法](../../docs/benchmarking.md#模型尺寸)。
+首页按[算子清单](../../tools/operator_catalog.json) 选取展示记录。RMSNorm 与 mHC Post Backward 对照 CANN 主线，其余算子使用 `*-paired.jsonl` 或 `*-model.jsonl`，在同一进程内先测基线再测本库，并区分标注 CANN 原生算子与单算子拼接。每条记录保存设备任务序列、分隔符 CSV 行号、逐次耗时、误差与环境，训练算子的小尺寸与尾块回归用例保留在 `*-paired.jsonl` 中，详见[模型尺寸与方法](../../docs/benchmarking.md#模型尺寸)。
 
-分组量化的 `grouped_matmul_activation_quant-model.jsonl` 包含 CANN 原生与本库的同卡记录。`grouped_matmul_activation_quant-paired.jsonl` 是此前的 BF16 展开拼接实验，仅保留用于回归，不用于当前性能展示。
+分组矩阵乘量化的 `grouped_matmul_activation_quant-model.jsonl` 记录 CANN 原生与本库的同卡 MXFP8 对照。此前的 `grouped_matmul_activation_quant-paired.jsonl` 为 BF16 展开拼接实验，仅作回归保留，不用于当前性能展示。

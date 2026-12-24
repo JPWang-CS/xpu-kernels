@@ -1,16 +1,32 @@
-# RMSNorm 性能
+# 性能与实验记录索引
 
-当前实现采用 CANN 主线的计算顺序，目标 shape 的原生与优化对照见 [CANN RMSNorm 性能](../operators/rms_norm/optimization.md#实测结果)。以下保留旧数值约定下的多 shape 测量。
+## 主题导航
 
-## 历史多 shape 测量
+- [内核实测](kernel-matrix.md) 汇总 Ascend 950DT 上的 10 个算子，并列出 mHC Post Backward 在 NVIDIA L20X 上的实测结果。
+- 当前主线算子优化与对照见 [RMSNorm 优化方案](../operators/rms_norm/optimization.md#实测结果) 与 [mHC Post Backward 优化方案](../operators/mhc_post_backward/optimization.md#实测结果)。
+- 历史 RMSNorm NPU 三精度对照（逐调用分配输出）见 [rmsnorm-native.md](rmsnorm-native.md)。
+- 历史 RMSNorm 预分配输出与旧版 profiler 记录见 [rmsnorm-preallocated.md](rmsnorm-preallocated.md)。
+- 设备安装、wheel 打包与跨版本验收记录见 [validation.md](../validation.md)。
+- 基准采集口径、配对测量与复现命令见 [benchmarking.md](../benchmarking.md)。
 
-**BF16 · μs/次 · 48 个 shape**。NPU 950DT 和 GPU L20X 的同 shape 结果放在同一行，分别展示原生实现、本库实现及 GPU 单算子拼接。
+---
 
-## 测量方法
+## 实验目的
 
-设备 Event / Eager 调用区间，预热 20 次，10 批 × 50 次，取批均值的中位数。各实现每次调用均分配输出；Event 区间可能包含 CPU 提交间隙。原生 NPU 额外返回 rstd，本库接口返回归一化结果。
+比较 RMSNorm 在 Ascend 950DT 和 NVIDIA L20X 上处理 48 种 BF16 输入的调用耗时。实验沿用旧版 RMSNorm 的舍入顺序。
 
-这些历史记录中的旧库实现及 GPU 单算子拼接先将归一化值转回输入精度，再乘权重；CANN / PyTorch 原生实现最后转换输出精度。各自按对应公式检查。当前代码已统一为主线顺序，旧数据保留原有数值约定。
+## 实验条件
+
+- 计时方式采用设备 Event 记录 Eager 模式下的当前设备流调用区间，可能包含 CPU 提交间隙。
+- 每组预热 20 次，测量 10 批、每批 50 次，取各批单次平均耗时的中位数，单位为 μs/次。
+- 各实现每次调用均分配输出缓冲区，原生 NPU 额外返回 `rstd`，本库接口返回归一化结果。
+- 数值顺序上，历史旧库实现与 GPU 单算子拼接先将 FP32 归一化值转回输入精度再乘权重，CANN 与 PyTorch 原生实现在融合计算最后转换输出精度，各自按对应公式校验。当前仓库代码已统一为主线顺序，本表保留原始历史约定。
+- NPU 环境为 Ascend950DT_9582、PyTorch 2.9.0+cpu、torch_npu 2.9.0.post7.dev20260817、CANN 9.2.0 B096。
+- GPU 环境为 NVIDIA L20X（CC 9.0）、PyTorch 2.13.0+cu126、CUDA runtime 12.6、NVCC 12.8、Triton 3.7.1。
+
+## 实验结果
+
+**BF16 · μs/次 · 48 个 shape**。
 
 | Shape | NPU 950DT（原生） | NPU 950DT（旧实现） | GPU L20X | GPU L20X（Triton） | GPU L20X（单算子拼接） | GPU L20X（原生） |
 |---|---:|---:|---:|---:|---:|---:|
@@ -63,10 +79,13 @@
 | 4096 × 4096 | 19.397 | 100.182 | 31.529 | 19.707 | 261.373 | 27.752 |
 | 4096 × 8192 | 35.431 | 143.905 | 58.618 | 37.137 | 491.585 | 57.644 |
 
-## 历史环境与当前重测
+## 数据来源
 
-NPU：Ascend950DT_9582，PyTorch 2.9.0+cpu，torch_npu 2.9.0.post7.dev20260817，CANN 9.2.0 B096。
-GPU：NVIDIA L20X，CC 9.0，PyTorch 2.13.0+cu126，CUDA runtime 12.6，NVCC 12.8，Triton 3.7.1。
+- [GPU 原始数据](../../results/benchmarks/rmsnorm-gpu-mainline.jsonl)，包含 48 个 shape × 4 种实现的 BF16 样本。
+- [NPU 原始数据](../../results/benchmarks/rmsnorm-npu-mainline.jsonl)，包含 48 个 shape × 2 种实现 × 3 种精度样本。
+- [RMSNorm 接口与公式](../operators/rms_norm/README.md) 与 [采集方法](../benchmarking.md)。
+
+按当前代码重测可使用以下命令。
 
 ```bash
 python -m xpu_kernels.cli bench --device cuda --native-reference --dtypes bfloat16 \
@@ -76,10 +95,3 @@ python -m xpu_kernels.cli bench --device npu --native-reference \
   --warmup 20 --batches 10 --iterations-per-batch 50 \
   --output results/benchmarks/rmsnorm-npu-current.jsonl
 ```
-
-## 完整记录
-
-- [GPU 原始数据](../../results/benchmarks/rmsnorm-gpu-mainline.jsonl)：48 shape × 4 实现，BF16。
-- [NPU 原始数据](../../results/benchmarks/rmsnorm-npu-mainline.jsonl)：48 shape × 2 实现 × 3 精度。
-- [NPU 三种精度对照](rmsnorm-native.md) · [预分配输出测试](rmsnorm-preallocated.md)：保留 FP32 / FP16 / BF16 的历史测量及 profiler 数据。
-- [公式与接口](../operators/rms_norm/README.md) · [采集方法](../benchmarking.md)

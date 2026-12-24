@@ -32,7 +32,7 @@ def main():
         begin, end = "<!-- BEGIN kernel-matrix -->", "<!-- END kernel-matrix -->"
         if old.count(begin) != 1 or old.count(end) != 1 or old.index(begin) >= old.index(end):
             raise ValueError(f"Missing kernel matrix markers in {doc}")
-        lines = [begin, f"## Ascend 950DT · {item['scope']}", ""]
+        lines = [begin, f"### Ascend 950DT · {item['scope']}", ""]
         if "result" in item:
             lines.extend([item["comparison"], "", f"| 输入规模 | {item['baseline_label']} (μs) | XPU (μs) | 加速比 |",
                           "| :--- | ---: | ---: | ---: |"])
@@ -43,11 +43,11 @@ def main():
             for shape, _, us in item["matrix"]:
                 lines.append(f"| {shape} | {us:.2f} μs |")
         warmup, count = (4, 50) if item["api"] == "gemm_syrk" and item.get("model") else (20, 20)
-        lines.extend(["", f"固定输入通过参考值校验后预热 {warmup} 次，取后续 {count} 次设备内核耗时的中位数。"])
+        lines.extend(["", f"校验输出后预热 {warmup} 次。表中耗时为 msprof 记录的后续 {count} 次调用的内核耗时中位数。"])
         if item.get("model"):
-            lines.extend(["", f"[旧版小尺寸回归数据](../../../results/benchmarks/{item['api']}-paired.jsonl)"])
+            lines.extend(["", f"[早期对照数据](../../../results/benchmarks/{item['api']}-paired.jsonl)"])
         if item["api"] == "muon_gram_ns":
-            lines.append("非方阵逐次累加主内核和必要的转置内核，再取中位数。")
+            lines.append("非方阵每次调用的耗时包括主内核和转置内核。")
         lines.extend(["", f"[逐次样本与精度](../../../results/benchmarks/{item['source']}) · "
                       "[复现方法](../../benchmarking.md#ascend-内核采集矩阵)", end])
         if "result" in item:

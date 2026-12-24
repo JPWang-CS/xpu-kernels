@@ -1,12 +1,21 @@
-# RMSNorm：NPU 原生与本库对照
+# RMSNorm 历史 NPU 原生与旧实现对照
 
-**NPU Ascend950DT_9582 · μs/次**。PyTorch 2.9.0+cpu，torch_npu 2.9.0.post7.dev20260817，CANN 9.2.0 B096。原生为 `torch_npu.npu_rms_norm`，优化为本库 Ascend C 实现。
+## 实验目的
 
-设备 Event，Eager 模式，预热 20 次，10 批 × 50 次，取各批单次平均时间的中位数。两边每次调用均分配输出；原生同时返回归一化结果和 rstd，本库返回归一化结果。Event 区间包含 CPU 提交间隙。
+在 Ascend 950DT 上比较 CANN 原生 `torch_npu.npu_rms_norm` 与旧版 Ascend C 实现的 Eager 调用耗时。两种实现都在每次调用时分配输出，测试覆盖 48 种输入尺寸和 BF16、FP16、FP32 三种精度。
 
-本库遵循 Pangu 的数值顺序：FP32 归一化值先转回输入精度，再乘权重；CANN 原生在融合计算后转回输出精度。两者分别与对应的独立公式比较。小 shape 的调用开销和大 shape 的设备计算占比不同，表中保留全部结果。加粗为该行较低耗时。
+## 实验条件
 
-## BF16
+- 设备与软件环境为 Ascend950DT_9582、PyTorch 2.9.0+cpu、torch_npu 2.9.0.post7.dev20260817、CANN 9.2.0 B096。
+- 计时方式为设备 Event（Eager 模式），预热 20 次，测量 10 批 × 50 次，取各批单次平均时间的中位数，单位 μs/次，区间包含 CPU 提交间隙。
+- 两边每次调用均分配输出。原生接口同时返回归一化结果和 `rstd`，本库接口返回归一化结果。
+- 数值顺序上，该历史实现遵循先将 FP32 归一化值转回输入精度再乘权重，CANN 原生在融合计算最后转回输出精度，两者分别与对应独立公式比对。
+
+## 实验结果
+
+各行加粗数值表示该行较低耗时。
+
+### BF16
 
 | Shape | 原生 | 优化 |
 |---|---:|---:|
@@ -59,7 +68,7 @@
 | 4096 × 4096 | **19.397** | 100.182 |
 | 4096 × 8192 | **35.431** | 143.905 |
 
-## FP16
+### FP16
 
 | Shape | 原生 | 优化 |
 |---|---:|---:|
@@ -112,7 +121,7 @@
 | 4096 × 4096 | **19.930** | 99.814 |
 | 4096 × 8192 | **35.409** | 130.509 |
 
-## FP32
+### FP32
 
 | Shape | 原生 | 优化 |
 |---|---:|---:|
@@ -165,12 +174,15 @@
 | 4096 × 4096 | **22.230** | 117.530 |
 | 4096 × 8192 | **85.217** | 168.354 |
 
-## 复现
+## 数据来源
+
+- [288 项原始记录](../../results/benchmarks/rmsnorm-npu-mainline.jsonl)，保存误差、每批样本、软件版本与输出分配方式。
+- GPU 各实现相同数值顺序对照见 [性能与实验记录索引](README.md)。
+
+用当前实现重新测量时，将结果另存到新文件。
 
 ```bash
 python -m xpu_kernels.cli bench --device npu --native-reference \
   --warmup 20 --batches 10 --iterations-per-batch 50 \
-  --output results/benchmarks/rmsnorm-npu-mainline.jsonl
+  --output results/benchmarks/rmsnorm-npu-current.jsonl
 ```
-
-[288 项原始记录](../../results/benchmarks/rmsnorm-npu-mainline.jsonl)保存误差、每批样本、软件版本及输出分配方式。GPU 各实现的相同数值顺序对照见[完整性能表](README.md)。
