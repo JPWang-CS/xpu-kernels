@@ -112,7 +112,7 @@ def homepage(snapshot=None):
             detail = "、".join(f"{name} `{dims}` 为 **{ratio:.2f}×**" for name, dims, ratio in slower[:3])
             sections.append(f"⚠️ **慢于基线**　{detail}。" if len(slower) <= 3 else
                             f"⚠️ **{len(slower)} 组输入慢于基线**　{detail}。")
-        sections.append("> 任务数按「拼接 → 融合」列出。msprof 取每次调用的内核总耗时中位数。加速比 = 基线 ÷ 本库。")
+        sections.append("> msprof 取每次调用的内核总耗时中位数。加速比 = 基线 ÷ XPU。")
         sections.append('<div align="center">\n\n'
                         f'[📊 **全部 {total} 组输入与 GPU 数据**](docs/performance/kernel-matrix.md)'
                         '　 ·　 [🧪 **复现实验**](docs/benchmarking.md#同卡配对测量)'

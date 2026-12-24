@@ -30,8 +30,6 @@ def benchmarks_json(entries):
             "featured": bool(item.get("featured")),
             "rows": rows,
         }
-        if "task_counts" in item:
-            record["task_counts"] = list(item["task_counts"])
         operators.append(record)
     payload = {
         "device": "Ascend 950DT",

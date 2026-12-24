@@ -230,13 +230,10 @@ def catalog():
                         if list(shape) == entry["shape"]:
                             entry.update(result=best, workload=workload(rows[0]))
                             if entry.get("baseline_label") == "单算子拼接":
-                                counts = []
                                 for name in (entry["baseline"], best["winner"]):
                                     sizes = {len(r["kernel_sequence"]) for r in rows if r["implementation"] == name}
                                     if len(sizes) != 1 or 0 in sizes:
                                         raise ValueError(f"{api}: inconsistent kernel count for {name}")
-                                    counts.append(sizes.pop())
-                                entry["task_counts"] = tuple(counts)
                 if tuple(entry["shape"]) not in shapes:
                     raise ValueError(f"{api}: missing representative input")
         if "gpu_source" in entry:
@@ -269,11 +266,8 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
     rows, seen_apis, featured_count = list(_HEADER), set(), 0
     if measured_only:
         absolute_only = all("absolute_us" in item and "result" not in item for item in entries)
-        show_tasks = all("task_counts" in item for item in entries)
-        task_header = " 任务数 |" if show_tasks else ""
-        task_align = " :---: |" if show_tasks else ""
-        rows = [f"| 算子 | 加速比 | 典型输入 |{task_header} 基线 → 本库 (μs) |",
-                f"| :--- | ---: | :--- |{task_align} ---: |"]
+        rows = ["| 算子 | 加速比 | 典型输入 | 基线 → XPU（μs） |",
+                "| :--- | ---: | :--- | ---: |"]
         if absolute_only:
             rows = ["| 算子 | 典型输入 | 本库 (μs) |", "| :--- | :--- | ---: |"]
     for entry in entries:
@@ -326,10 +320,6 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
             link = f"[{title}]({doc}/README.md)"
             if "result" in entry:
                 ratio = f"[**{result}**]({doc}/optimization.md)"
-                tasks = ""
-                if show_tasks:
-                    before, after = entry["task_counts"]
-                    tasks = f" `{before} → {after}` |"
                 if entry.get("matrix"):
                     delta = nat_us - opt_us
                     change = "节省" if delta >= 0 else "增加"
@@ -337,7 +327,7 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
                             f"{len(entry['matrix'])} 组输入 · 单次{change} {abs(delta):.2f} μs<br>"
                             f'<a href="{doc}/README.md">接口与示例</a></details>')
                 pages = f"[↗]({PAGES_URL}#{api})"
-                rows.append(f"| {link} | {ratio} {pages} | {shape_str} |{tasks} {nat_us:.2f} → {opt_us:.2f} |")
+                rows.append(f"| {link} | {ratio} {pages} | {shape_str} | {nat_us:.2f} → {opt_us:.2f} |")
             elif absolute_only:
                 rows.append(f"| {link} · [实测]({doc}/optimization.md) | {shape_str} | {latency} |")
             elif "absolute_us" in entry:

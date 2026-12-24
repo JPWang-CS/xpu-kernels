@@ -930,7 +930,6 @@ g.pt:focus-visible .pt-halo {
     <div class="badge-row">
       <span class="pill pill-accent" id="kind">—</span>
       <span class="pill" id="dtype">—</span>
-      <span class="pill" id="tasks" hidden></span>
     </div>
     <div class="op-header">
       <h2 id="name">—</h2>
@@ -1355,12 +1354,6 @@ g.pt:focus-visible .pt-halo {
     $('panel').style.setProperty('--accent', col);
     $('kind').textContent = (isComposed(op) ? '◆ ' : '● ') + '对比 ' + op.baseline;
     $('dtype').textContent = op.dtype;
-    if (op.choice === repIndex(op) && Array.isArray(op.task_counts) && op.task_counts.length === 2) {
-      $('tasks').hidden = false;
-      $('tasks').textContent = '任务 ' + op.task_counts[0] + ' → ' + op.task_counts[1];
-    } else {
-      $('tasks').hidden = true;
-    }
 
     $('name').textContent = op.title;
     $('anchor').textContent = '#' + op.api;
@@ -1687,7 +1680,6 @@ g.pt:focus-visible .pt-halo {
           baseline: String(item.baseline || 'CANN'),
           shape: String(item.shape || (rows[0] ? rows[0].shape : '')),
           featured: Boolean(item.featured),
-          task_counts: Array.isArray(item.task_counts) ? item.task_counts : null,
           rows,
           choice: 0,
         };

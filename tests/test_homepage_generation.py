@@ -85,24 +85,26 @@ class HomepageGenerationTests(unittest.TestCase):
             self.assertEqual(point["baseline"], entry.get("baseline_label", "CANN"))
         self.assertEqual(speedup_map([{"absolute_us": 2.5}]), [])
 
-    def test_homepage_groups_and_launch_counts(self):
+    def test_homepage_comparison_tables(self):
         import json
+        from render_homepage_performance import benchmarks_json
+
         entries, _ = catalog()
         block = homepage()
         native, composed = block.split("对比单算子拼接", 1)
+        self.assertNotIn("任务数", block)
+        for section in (native, composed):
+            self.assertEqual(section.count("| 算子 | 加速比 | 典型输入 | 基线 → XPU（μs） |"), 1)
         for entry in entries:
             if "result" not in entry:
                 continue
             path = f"/{entry['api']}/README.md"
-            if entry.get("baseline_label") != "单算子拼接":
-                self.assertIn(path, native)
-                continue
-            line = next(row for row in composed.splitlines() if path in row)
-            source = ROOT / "results/benchmarks" / entry["source"]
-            rows = [json.loads(row) for row in source.read_text(encoding="utf-8").splitlines()]
-            sizes = {r["implementation"]: len(r["kernel_sequence"]) for r in rows if r["shape"] == entry["shape"]}
-            before, after = sizes[entry["baseline"]], sizes[entry["result"]["winner"]]
-            self.assertIn(f"`{before} → {after}`", line)
+            section = composed if entry.get("baseline_label") == "单算子拼接" else native
+            self.assertIn(path, section)
+            line = next(row for row in section.splitlines() if path in row)
+            self.assertEqual(line.count("|"), 5, line)
+        for op in json.loads(benchmarks_json(entries))["operators"]:
+            self.assertNotIn("task_counts", op)
         self.assertIn(f"{sum(len(e.get('gpu', {})) for e in entries)} 组 NVIDIA L20X", block)
 
     def test_absolute_measurement_never_becomes_speedup(self):
