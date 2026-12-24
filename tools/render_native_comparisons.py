@@ -68,22 +68,31 @@ def rms_records():
 
 
 def homepage(snapshot=None):
-    from homepage_catalog import catalog, overview
-    entries, _ = snapshot if snapshot is not None else catalog()
+    from homepage_catalog import catalog, overview, render_catalog
+    entries, exports = snapshot if snapshot is not None else catalog()
+    render_catalog(entries, exports)
+    groups = {}
+    for entry in entries:
+        groups.setdefault(entry.get("family", "其他"), []).append(entry)
+    directory = ["| 领域 | Python API | 功能 | 目标设备 |",
+                 "| :--- | :--- | :--- | :--- |"]
+    for family, items in groups.items():
+        for i, entry in enumerate(items):
+            api = entry["api"]
+            doc = f"docs/operators/{api}"
+            label = f"**{family}**" if i == 0 else ""
+            directory.append(f"| {label} | [`{api}`]({doc}/README.md) | "
+                             f"[{entry['summary']}]({doc}/optimization.md) | {entry.get('device', '—')} |")
+    sections = ["## 算子目录", "点击接口查看输入约束和示例，点击功能查看内核设计。目标设备表示实现面向的平台。",
+                "\n".join(directory)]
     measured = [entry for entry in entries if "result" in entry]
-    table = overview(measured, [entry["api"] for entry in measured])
-    highlights = [e for e in measured if e.get("featured")]
-    sections = ["## 算子实测",
-                "点击算子名查看接口，点击功能查看优化设计与完整测量。"
-                "每个算子选取一个典型输入，展示相同设备、精度和计时条件下耗时中位数最低的已验证实现。",
-                table,
-                "Event 衡量整次调用，Kernel 衡量设备内核。加速比按未舍入的耗时中位数计算。"
-                "[测量方法](docs/benchmarking.md) · [完整索引](docs/operators/README.md)",
-                '<a id="benchmarks"></a>']
-    if highlights:
-        sections.extend(["## 精选性能",
-                         "![各算子典型输入下的原生与最优耗时](docs/assets/benchmark-featured.png)",
-                         " · ".join(f"[{e['title']}](docs/operators/{e['api']}/optimization.md)" for e in highlights)])
+    if measured:
+        sections.extend(['<a id="benchmarks"></a>', "## 性能实测"])
+        if any(e.get("featured") for e in measured):
+            sections.append("![典型输入下的原生与优化耗时](docs/assets/benchmark-featured.png)")
+        sections.extend([overview(measured, [entry["api"] for entry in measured]),
+                         "同一输入和计时条件下，按耗时中位数选择一个实现。Event 计整次调用，Kernel 计设备内核。"
+                         "[复现方法](docs/benchmarking.md) · [全部验证状态](docs/operators/README.md)"])
     return "\n\n".join(sections)
 
 

@@ -7,7 +7,7 @@ def engram_mhc_backward(x, h_out, h_post, h_res, memory, key_weights, value_weig
                         key, value, mixed, delta, block_post_gamma=None):
     """Return eleven gradients, including an empty last tensor when 4H norm is bypassed."""
     import torch
-    from .backends.engram_mhc_backward_omni import engram_mhc_backward_npu
+    from .backends.engram_mhc_backward_ascend import engram_mhc_backward_npu
     args = (x, h_out, h_post, h_res, memory, key_weights, value_weights,
             key_gamma, query_gamma, post_gamma)
     _validate(args, block_post_gamma, backward=True)

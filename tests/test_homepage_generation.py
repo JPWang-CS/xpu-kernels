@@ -20,7 +20,9 @@ class HomepageGenerationTests(unittest.TestCase):
         self.assertIn(render_catalog(entries, exports, prefix=""), index)
         for entry in entries:
             api = entry["api"]
-            self.assertEqual(text.count(f"[`{api}`]"), int("result" in entry))
+            directory, performance = block.split('id="benchmarks"', 1)
+            self.assertEqual(directory.count(f"[`{api}`]"), 1)
+            self.assertEqual(performance.count(f"/{api}/optimization.md"), int("result" in entry))
             self.assertIn(f"[`{api}`]", index)
         self.assertNotIn("benchmark-moe.png", block)
         self.assertNotIn("待设备验证", text)
@@ -49,13 +51,15 @@ class HomepageGenerationTests(unittest.TestCase):
         rows[-1].update(featured=True, title="demo")
         pending = dict(api="future", summary="future", shape=[1], status="pending")
         page = homepage(([pending, *rows], ["future", *[row["api"] for row in rows]]))
+        directory, page = page.split('id="benchmarks"', 1)
+        self.assertIn("future", directory)
         self.assertNotIn("future", page)
         visible, more = page.split("<details>")
-        self.assertIn("`op14`", visible)
-        self.assertEqual(visible.count("/README.md"), 10)
-        self.assertEqual(more.split("</details>")[0].count("/README.md"), 5)
+        self.assertIn("/op14/optimization.md", visible)
+        self.assertEqual(visible.count("/optimization.md"), 10)
+        self.assertEqual(more.split("</details>")[0].count("/optimization.md"), 5)
         for row in rows:
-            self.assertEqual(page.count(f"/{row['api']}/README.md"), 1)
+            self.assertEqual(page.count(f"/{row['api']}/optimization.md"), 1)
 
 
 class WinnerTests(unittest.TestCase):
@@ -78,7 +82,8 @@ class WinnerTests(unittest.TestCase):
                      result=select_best(self.entry, self.rows))
         page = homepage(([entry], ["demo"]))
         self.assertEqual(page.count("[`demo`]"), 1)
-        self.assertIn("`b`", page)
+        self.assertEqual(page.count("/demo/optimization.md"), 2)
+        self.assertIn("`b`", render_catalog([entry], ["demo"]))
         self.assertNotIn("`a`", page)
         panels = featured_chart([entry])["cases"]
         self.assertEqual([panel["winner"] for panel in panels], ["b"])

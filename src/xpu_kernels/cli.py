@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .bench import attach_existing_baseline, run_benchmark, validate_benchmark_record
 from . import __all__ as PUBLIC_OPERATORS
-from ._omni_workload import OPERATORS as OMNI_OPERATORS
+from ._training_workload import OPERATORS as TRAINING_OPERATORS
 from .environment import inspect_environment, require_device
 
 
@@ -291,8 +291,8 @@ def _profile(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        if getattr(args, "operator", None) in OMNI_OPERATORS:
-            from ._omni_workload import run_cli
+        if getattr(args, "operator", None) in TRAINING_OPERATORS:
+            from ._training_workload import run_cli
             return run_cli(args.operator, args)
         if getattr(args, "operator", None) in ('fused_quant_payload', 'fused_send_slots', 'fused_owner_combine'):
             import importlib

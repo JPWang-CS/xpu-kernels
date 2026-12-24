@@ -2,7 +2,7 @@
 def gemm_syrk(a, *, c=None, alpha=1.0, beta=0.0, transpose_a=False):
     """Compute alpha * (a @ a.mT) + beta * c, optionally transposing a first."""
     import torch
-    from .backends.gemm_syrk_omni import gemm_syrk_npu
+    from .backends.gemm_syrk_ascend import gemm_syrk_npu
     if a.ndim not in (2, 3) or a.dtype not in (torch.float16, torch.bfloat16, torch.float32):
         raise ValueError("a must be a rank-2 or rank-3 FP16, BF16 or FP32 tensor")
     if not isinstance(transpose_a, bool):

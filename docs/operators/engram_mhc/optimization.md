@@ -4,7 +4,7 @@
 
 先计算 `mixed = h_res.mT @ residual_in + h_post[..., None] * h_out[..., None, :]`。传入 `block_post_gamma` 时沿 4H 归一化。四路分别投影 Key，共享一份 Value。归一化后的 Key 与 Query 做内积并除以 `sqrt(H)`，再经过带符号平方根与 sigmoid 得到门值。用门值缩放 Value，沿 H 归一化后加回残差。RMSNorm 使用 `epsilon=1e-6`。
 
-[Ascend C 实现与调度](../../../third-party/omni-ops/training/ascendc/src/ops-transformer/mhc/pangu_engram_mhc/) · [独立参考](../../../src/xpu_kernels/engram_mhc_golden.py)
+[设备内核](../../../kernels/include/xpu_kernels/engram_mhc/kernel.hpp) · [DeepJIT 调度](../../../csrc/ascend/engram_mhc.cpp) · [独立参考](../../../src/xpu_kernels/engram_mhc_golden.py)
 
 ## 验证范围
 

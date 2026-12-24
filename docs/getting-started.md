@@ -78,12 +78,14 @@ mkdir -p "$XPU_KERNELS_CACHE_DIR"
 
 各版本的测试范围和环境信息保存在[验证报告](validation.md)。[Benchmark 与 Profiler](benchmarking.md)提供当前代码的正确性、计时与采集命令。
 
-<a id="omni-training"></a>
+<a id="training"></a>
 
-## Ascend 950 的 Omni 训练算子
+## Ascend 950 训练与量化算子
 
-`gemm_syrk`、`muon_gram_ns`、`engram_mhc` 和 `engram_mhc_backward` 使用 Omni 的 ACLNN 与 PyTorch 扩展。源码位于 [Omni 算子目录](../third-party/omni-ops/README.md)。这四项使用预编译扩展，其他 DeepJIT 算子的构建入口保持原样。
+SYRK、Muon Gram-NS、Engram mHC 前反向和分组矩阵乘量化使用仓内 Ascend C 源码。手动加载对应 CANN 并安装匹配的 torch_npu 后，首次调用会构建主机扩展，再由 DeepJIT 编译所选内核。无需另装自定义算子包。
 
-在项目私有环境中手动加载适配的 CANN、torch_npu 和包含目标算子的 Omni 自定义算子包，并使用同一版本的 `omni_training_custom_ops` 扩展。单独安装 xpu-kernels wheel 不会安装 Omni。缺少注册项会报错。只需验证某一项时，按该项接口文档调用 CLI 的 test 命令即可。不同来源分支不保证同一安装包具备全部四项。
+```bash
+python -m xpu_kernels.cli test --device npu --operator gemm_syrk
+```
 
 设备冒烟检查在非默认流运行固定输入，与独立参考按 rtol 0.05、atol 0.02 比较。完整精度和性能仍需单独验收。

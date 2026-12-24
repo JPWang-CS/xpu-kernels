@@ -10,7 +10,7 @@ engram_mhc(residual_in, h_out, h_post, h_res, memory, key_weights, value_weights
 
 支持 `(H,K)=(3584,3840)` 或 `(7168,6144)`，`post_gamma` 为 `[H]`，分别使用 FP32 或 BF16。T 在 1024 到 8192 之间，按 256 对齐。7168 宽的 FP8 路径按 1024 对齐。仅返回更新后的 BF16 残差，不生成反向缓存。
 
-需要 Ascend 950 和[匹配的 Omni 扩展](../../getting-started.md#omni-training)。运行设备检查：
+在 Ascend 950 上配置 [DeepJIT 环境](../../getting-started.md#training)，再运行设备检查。
 
 ```bash
 python -m xpu_kernels.cli test --device npu --operator engram_mhc

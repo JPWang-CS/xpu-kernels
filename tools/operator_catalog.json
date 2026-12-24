@@ -1,11 +1,12 @@
 [
-  {"api": "rms_norm", "summary": "RMS 归一化", "shape": [2048, 20480], "title": "RMSNorm", "source": "rmsnorm-npu-cann.jsonl", "dtype": "bfloat16", "candidates": ["optimized"], "featured": true},
-  {"api": "mhc_post_backward", "summary": "mHC 四路梯度", "shape": [2048, 4, 6144], "title": "mHC Post Backward", "source": "mhc-post-backward-msprof.jsonl", "dtype": "bfloat16", "candidates": ["optimized"], "featured": true},
-  {"api": "fused_quant_payload", "summary": "量化与通信打包", "shape": [16, 2560], "scope": "NPU · BF16", "status": "待设备验证"},
-  {"api": "fused_send_slots", "summary": "专家结果槽位整理", "shape": "N×2560", "scope": "NPU · BF16", "status": "待设备验证"},
-  {"api": "fused_owner_combine", "summary": "专家输出加权合并", "shape": [2, 16, 8, 2560], "scope": "NPU · BF16", "status": "待设备验证"},
-  {"api": "gemm_syrk", "summary": "对称自乘与残差融合", "shape": [2624, 7168], "scope": "950DT · BF16", "status": "待设备验证"},
-  {"api": "muon_gram_ns", "summary": "Muon 五轮正交化", "shape": [2624, 7168], "scope": "950DT · BF16", "status": "待设备验证"},
-  {"api": "engram_mhc", "summary": "Engram 四路残差融合", "shape": [4096, 4, 3584], "scope": "950DT · BF16", "status": "待设备验证"},
-  {"api": "engram_mhc_backward", "summary": "Engram 四路残差反向", "shape": [4096, 4, 3584], "scope": "950DT · BF16", "status": "待设备验证"}
+  {"api": "rms_norm", "summary": "RMS 归一化", "shape": [2048, 20480], "title": "RMSNorm", "source": "rmsnorm-npu-cann.jsonl", "dtype": "bfloat16", "candidates": ["optimized"], "featured": true, "family": "归一化", "device": "GPU · NPU"},
+  {"api": "mhc_post_backward", "summary": "mHC 四路梯度", "shape": [2048, 4, 6144], "title": "mHC Post Backward", "source": "mhc-post-backward-msprof.jsonl", "dtype": "bfloat16", "candidates": ["optimized"], "featured": true, "family": "mHC", "device": "GPU · NPU"},
+  {"api": "fused_quant_payload", "summary": "量化与通信打包", "shape": [16, 2560], "scope": "NPU · BF16", "status": "待设备验证", "family": "MoE", "device": "NPU"},
+  {"api": "fused_send_slots", "summary": "专家结果槽位整理", "shape": "N×2560", "scope": "NPU · BF16", "status": "待设备验证", "family": "MoE", "device": "NPU"},
+  {"api": "fused_owner_combine", "summary": "专家输出加权合并", "shape": [2, 16, 8, 2560], "scope": "NPU · BF16", "status": "待设备验证", "family": "MoE", "device": "NPU"},
+  {"api": "gemm_syrk", "summary": "对称自乘与残差融合", "shape": [2624, 7168], "scope": "950DT · BF16", "status": "待设备验证", "family": "矩阵计算", "device": "Ascend 950"},
+  {"api": "muon_gram_ns", "summary": "Muon 五轮正交化", "shape": [2624, 7168], "scope": "950DT · BF16", "status": "待设备验证", "family": "优化器", "device": "Ascend 950"},
+  {"api": "engram_mhc", "summary": "Engram 四路残差融合", "shape": [4096, 4, 3584], "scope": "950DT · BF16", "status": "待设备验证", "family": "Engram", "device": "Ascend 950"},
+  {"api": "engram_mhc_backward", "summary": "Engram 四路残差反向", "shape": [4096, 4, 3584], "scope": "950DT · BF16", "status": "待设备验证", "family": "Engram", "device": "Ascend 950"},
+  {"api": "grouped_matmul_activation_quant", "summary": "分组矩阵乘、GeLU 与 MX 量化", "shape": [256, 256], "scope": "950DT · MXFP8", "status": "待设备验证", "family": "MoE", "device": "Ascend 950"}
 ]

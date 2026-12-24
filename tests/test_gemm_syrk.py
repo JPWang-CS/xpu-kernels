@@ -34,7 +34,7 @@ class Tests(unittest.TestCase):
         args = _parser().parse_args(["test", "--device", "npu", "--operator", "gemm_syrk"])
         self.assertEqual(args.operator, op.__name__)
 
-    @unittest.skipUnless(os.getenv("XPU_KERNELS_TEST_DEVICE") == "npu", "requires Omni NPU environment")
+    @unittest.skipUnless(os.getenv("XPU_KERNELS_TEST_DEVICE") == "npu", "requires DeepJIT NPU environment")
     def test_non_default_stream(self):
         from xpu_kernels.cli import main
         self.assertEqual(main(["test", "--device", "npu", "--operator", "gemm_syrk"]), 0)

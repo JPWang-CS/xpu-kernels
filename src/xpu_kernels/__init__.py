@@ -10,5 +10,7 @@ from .muon_gram_ns import muon_gram_ns
 from .engram_mhc import engram_mhc
 from .engram_mhc_backward import engram_mhc_backward
 
+from .grouped_matmul_activation_quant import grouped_matmul_activation_quant
+
 __all__ = ["rms_norm", "mhc_post_backward", "fused_quant_payload", "fused_send_slots", "fused_owner_combine",
-           "gemm_syrk", "muon_gram_ns", "engram_mhc", "engram_mhc_backward"]
+           "gemm_syrk", "muon_gram_ns", "engram_mhc", "engram_mhc_backward", "grouped_matmul_activation_quant"]

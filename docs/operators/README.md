@@ -13,3 +13,4 @@
 | [`muon_gram_ns`](muon_gram_ns/README.md) | [Muon 五轮正交化](muon_gram_ns/optimization.md) | 2624×7168 | 950DT · BF16 | — | 待设备验证 |
 | [`engram_mhc`](engram_mhc/README.md) | [Engram 四路残差融合](engram_mhc/optimization.md) | 4096×4×3584 | 950DT · BF16 | — | 待设备验证 |
 | [`engram_mhc_backward`](engram_mhc_backward/README.md) | [Engram 四路残差反向](engram_mhc_backward/optimization.md) | 4096×4×3584 | 950DT · BF16 | — | 待设备验证 |
+| [`grouped_matmul_activation_quant`](grouped_matmul_activation_quant/README.md) | [分组矩阵乘、GeLU 与 MX 量化](grouped_matmul_activation_quant/optimization.md) | 256×256 | 950DT · MXFP8 | — | 待设备验证 |

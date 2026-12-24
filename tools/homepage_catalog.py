@@ -133,7 +133,8 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
         raise ValueError("duplicate export")
     rows, seen_apis, featured_count = list(_HEADER), set(), 0
     if measured_only:
-        rows[0] = rows[0].replace("加速比 / 状态", "加速比")
+        rows = ["| 算子 | 典型输入 | 设备与计时 | 原生 → 最优 (μs) | 加速比 |",
+                "| :--- | :--- | :--- | ---: | ---: |"]
     for entry in entries:
         if not isinstance(entry, Mapping):
             raise ValueError("invalid entry")
@@ -168,6 +169,13 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
         if featured_count > 2:
             raise ValueError("at most 2 featured charts allowed")
         doc = f"{prefix}{api}"
+        if measured_only:
+            if "result" not in entry:
+                continue
+            title = entry.get("title", api)
+            rows.append(f"| [{title}]({doc}/optimization.md) | {shape_str} | {timing} "
+                        f"| {latency} | **{result}** |")
+            continue
         rows.append(f"| [`{api}`]({doc}/README.md) | [{summary}]({doc}/optimization.md) "
                     f"| {shape_str} | {timing} | {latency} | {result} |")
     if seen_apis != export_set:

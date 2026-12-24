@@ -47,9 +47,19 @@ project code. The composition takes an existing process group and expert
 callback supplied by the caller. Model integration and environment setup are
 configured by the application.
 
-## Ascend 950 Omni training operators
+## Ascend 950 training and quantization kernels
 
-[Omni operator sources](third-party/omni-ops/README.md) retain their original
-copyright notices and the [CANN Open Software License 2.0](third-party/omni-ops/LICENSE).
-These components are for Huawei AI systems only. The Python adapters call a
-separately installed Omni extension. See the source directory for provenance.
+The following kernels and host tiling code are adapted from
+[Omni Ops](https://gitee.com/yiqiao-wjp/omni-ops) for direct compilation with DeepJIT.
+
+| Operator | Source branch |
+| --- | --- |
+| pangu_gemm_syrk | codex/pangu-gemm-syrk |
+| pangu_muon_gram_ns | codex/muon-gram-ns |
+| pangu_engram_mhc | codex/pangu-engram-mhc-forward |
+| pangu_engram_mhc_backward | codex/pangu-engram-mhc-backward |
+
+Grouped Matmul Activation Quant adapts the Ascend ops-transformer GMM and
+ops-tensor Blaze headers. These derivatives retain their copyright notices
+and CANN Open Software License 2.0 for Huawei AI systems only. Each operator
+includes a LICENSE under its own kernels/include/xpu_kernels directory.

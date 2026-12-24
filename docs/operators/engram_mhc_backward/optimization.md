@@ -4,7 +4,7 @@
 
 先对门控增量的 RMSNorm 求导，再计算投影、门控和两路归一化梯度。将残差旁路的上游梯度加回，按需执行 4H RMSNorm 反向，最后计算 mHC Post 的四项梯度。共享 Value 的梯度需要汇总四路贡献。
 
-[Ascend C 实现与调度](../../../third-party/omni-ops/training/ascendc/src/ops-transformer/mhc/pangu_engram_mhc_backward/) · [独立参考](../../../src/xpu_kernels/engram_mhc_backward_golden.py)
+[设备内核](../../../kernels/include/xpu_kernels/engram_mhc_backward/kernel.hpp) · [DeepJIT 调度](../../../csrc/ascend/engram_mhc_backward.cpp) · [独立参考](../../../src/xpu_kernels/engram_mhc_backward_golden.py)
 
 ## 验证范围
 

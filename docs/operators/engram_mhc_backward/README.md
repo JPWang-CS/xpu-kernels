@@ -12,7 +12,7 @@ engram_mhc_backward(x, h_out, h_post, h_res, memory, key_weights, value_weights,
 
 依次返回前十个输入的梯度和 `block_post_gamma` 梯度。未启用 4H 归一化时最后一项为空张量。三个投影相关输入的梯度均为 BF16，其余梯度与对应输入类型相同。
 
-需要 Ascend 950 和[匹配的 Omni 扩展](../../getting-started.md#omni-training)。运行设备检查：
+在 Ascend 950 上配置 [DeepJIT 环境](../../getting-started.md#training)，再运行设备检查。
 
 ```bash
 python -m xpu_kernels.cli test --device npu --operator engram_mhc_backward

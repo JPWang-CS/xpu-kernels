@@ -35,7 +35,7 @@ def _validate(inputs, block_post_gamma, backward=False):
 def engram_mhc(residual_in, h_out, h_post, h_res, memory, key_weights, value_weights,
                key_gamma, query_gamma, post_gamma, block_post_gamma=None):
     """Return the updated BF16 residual. This forward-only entry saves no intermediates."""
-    from .backends.engram_mhc_omni import engram_mhc_npu
+    from .backends.engram_mhc_ascend import engram_mhc_npu
     args = (residual_in, h_out, h_post, h_res, memory, key_weights, value_weights,
             key_gamma, query_gamma, post_gamma)
     _validate(args, block_post_gamma)

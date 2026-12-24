@@ -2,6 +2,6 @@ include LICENSE README.md pyproject.toml requirements.txt setup.py
 include THIRD_PARTY_NOTICES.md
 include src/xpu_kernels/backends/_tilekernels/LICENSE
 include third-party/deep-jit/LICENSE
-recursive-include csrc *.cpp *.cu
+recursive-include csrc *.cpp *.cu *.h
 recursive-include kernels *.h *.hpp LICENSE
 recursive-include third-party/deep-jit/include *.h *.hpp
