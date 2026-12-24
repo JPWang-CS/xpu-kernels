@@ -1,0 +1,98 @@
+name: Benchmarks
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      PYTHONPATH: src
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Verify main branch checkout
+        run: |
+          branch="$(git branch --show-current)"
+          if [ "${GITHUB_REF}" != "refs/heads/main" ] || [ "${branch}" != "main" ]; then
+            echo "::error::Expected checkout on branch 'main' (refs/heads/main), got ref='${GITHUB_REF}', branch='${branch}'."
+            exit 1
+          fi
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install visualization dependencies
+        run: |
+          pip install -r tools/requirements-viz.txt
+
+      - name: Render and verify homepage benchmarks
+        run: |
+          if ! python tools/render_homepage_charts.py --check; then
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends fonts-noto-cjk
+            python tools/render_homepage_charts.py
+            python tools/render_homepage_charts.py --check
+          fi
+          python tools/render_homepage_performance.py
+          python tools/render_homepage_performance.py --check
+
+      - name: Commit and push updated benchmark artifacts
+        run: |
+          git add -- \
+            README.md \
+            "docs/assets/benchmark-*.png" \
+            docs/assets/benchmark-speedups.gif \
+            docs/assets/performance-chart-data.json \
+            docs/benchmarks.json \
+            docs/operators/README.md \
+            "docs/operators/*/optimization.md" \
+            docs/performance/kernel-matrix.md
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore(benchmarks): update homepage charts and performance docs [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Stage Pages files
+        run: |
+          pages_dir="${RUNNER_TEMP}/pages"
+          mkdir -p "${pages_dir}"
+          cp docs/index.html docs/benchmarks.json "${pages_dir}/"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

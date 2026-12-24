@@ -104,7 +104,7 @@ benchmark JSONL 保存原始采样和环境信息，目录及字段说明见[记
 
 ### 发布一个算子的代表结果
 
-同一算子的分块、流水和调度方案共用一个公开 API、一个文档目录和一条[算子清单](../tools/operator_catalog.json)记录。发布时只保留胜出的优化方案，原生基线用于对照和必要的回退。先按实际负载选定典型输入，避免按加速比反选 shape。首页按 CANN 原生算子和单算子拼接分表，组内按清单顺序展示。算子名链接到接口，加速比链接到优化说明，全部形状见[内核实测](performance/kernel-matrix.md)。[完整索引](operators/README.md) 展示所有行。
+同一算子的分块、流水和调度方案共用一个公开 API、一个文档目录和一条[算子清单](../tools/operator_catalog.json)记录。发布时只保留胜出的优化方案，原生基线用于对照和必要的回退。先按实际负载选定典型输入，避免按加速比反选 shape。首页按 CANN 原生算子和单算子拼接分表，组内按清单顺序展示。展开算子名可查看接口链接，点击加速比可查看优化说明，全部形状见[内核实测](performance/kernel-matrix.md)。[完整索引](operators/README.md) 展示所有行。
 
 - 尚无独立设备测量时，填写 `api`、`summary`、`shape`、`scope`、`status`。组合路径的耗时只放在详情页。
 - 只有独立耗时时，设置 `absolute_only: true`，用 `source` 指向该算子所有已验证输入的内核记录。发布前核对设备、形状、数据类型、精度输出和每组的 20 次测量。此类数据只展示绝对延迟。
@@ -112,8 +112,11 @@ benchmark JSONL 保存原始采样和环境信息，目录及字段说明见[记
 - 对于 PyTorch 对照，设置 `baseline: torch`，在 `baseline_label` 和 `comparison` 中说明对照实现和适用范围。提供同批 `*-paired.jsonl`。
 - 按实现合并该输入的全部重复样本，首页仅使用 msprof 逐次内核耗时（微秒），另列 NCU 数据。每个实现的轮数和样本数须匹配。在本库候选中取中位数最低的实现，平局按清单顺序。基线独立列出，保留低于 1 的加速比。其他输入和其他后端保留在算子详情页。
 - 首页动图按基线耗时从低到高轮播每个算子的代表输入。横轴为基线内核耗时（μs），纵轴为基线耗时除以本库耗时，两轴均取对数刻度。只有绝对耗时的记录保留在表格中。每个参与对照的算子填写 `title`，最多两项配置 `featured: true` 生成补充柱状图。优先挑选能说明不同优化方法的代表算子。首页图与表使用同一次筛选规则，各面板独立刻度。详情页沿用完整多形状图。
+- [交互性能页](https://jpwang-cs.github.io/xpu-kernels/)（`docs/index.html`）不在页面内复制测量值，运行时读取同目录下的 `docs/benchmarks.json`。`tools/render_homepage_performance.py` 直接从 `catalog()` 同步导出全部有基线对照的算子及其 `matrix` 所有输入行、代表 `shape`、精度、基线标签、API 名与标题（自动排除无对照记录），同时在首页动图下方与对照表各行生成直达 `#<api>` 的深链。
 
-新增或更新记录后，从仓库根目录执行以下命令。依赖只需在项目环境中安装一次。
+推送到 `main` 后，[Benchmarks 工作流](../.github/workflows/benchmarks.yml) 自动校验并更新图表、算子表和页面数据，提交有变化的生成文件，再将 `index.html` 和 `benchmarks.json` 部署到 GitHub Pages。也可以在 Actions 中手动运行。
+
+本地更新记录后，从仓库根目录执行以下命令。依赖只需在项目环境中安装一次。
 
 ```bash
 python -m pip install -r tools/requirements-viz.txt
@@ -123,7 +126,7 @@ python tools/render_homepage_performance.py
 python tools/render_homepage_performance.py --check
 ```
 
-中文字体可通过 `python tools/render_homepage_charts.py --font <字体文件>` 指定。图片中的单位、计时方式、设备和实现与数据记录一致；`--check` 核对数据、公共样式与已保存图片，生成后检查图中文字和间距。
+中文字体可通过 `python tools/render_homepage_charts.py --font <字体文件>` 指定。图片中的单位、计时方式、设备和实现与数据记录一致；`render_homepage_charts.py --check` 核对数据、公共样式与已保存图片，`render_homepage_performance.py --check` 一并校验 `README.md`、`docs/benchmarks.json` 及算子实测表是否与已提交记录同步。生成后检查图中文字和间距。
 
 算子实测表与优化设计放在各自的[算子文档](operators/README.md)中，历史 RMSNorm 多 shape 数据保留在[性能索引](performance/README.md)。
 

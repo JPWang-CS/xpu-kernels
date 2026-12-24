@@ -1,0 +1,347 @@
+{
+  "device": "Ascend 950DT",
+  "method": "msprof Task Duration(us)",
+  "repo": "https://github.com/JPWang-CS/xpu-kernels",
+  "pages": "https://jpwang-cs.github.io/xpu-kernels/",
+  "operators": [
+    {
+      "api": "rms_norm",
+      "title": "RMSNorm",
+      "summary": "RMS 归一化",
+      "dtype": "BF16",
+      "baseline": "CANN",
+      "shape": "2048×20480",
+      "featured": true,
+      "rows": [
+        {
+          "shape": "2048×20480",
+          "base_us": 82.8875,
+          "xpu_us": 51.2725
+        },
+        {
+          "shape": "4096×20480",
+          "base_us": 202.71749999999997,
+          "xpu_us": 106.307
+        }
+      ]
+    },
+    {
+      "api": "mhc_post_backward",
+      "title": "mHC Post Backward",
+      "summary": "mHC 四路梯度",
+      "dtype": "BF16",
+      "baseline": "CANN",
+      "shape": "2048×4×6144",
+      "featured": true,
+      "rows": [
+        {
+          "shape": "2048×4×2560",
+          "base_us": 125.43,
+          "xpu_us": 43.167
+        },
+        {
+          "shape": "2048×4×5120",
+          "base_us": 205.597,
+          "xpu_us": 75.942
+        },
+        {
+          "shape": "2048×4×6144",
+          "base_us": 295.689,
+          "xpu_us": 89.442
+        },
+        {
+          "shape": "2048×4×7168",
+          "base_us": 329.05,
+          "xpu_us": 120.865
+        },
+        {
+          "shape": "8192×4×2560",
+          "base_us": 502.189,
+          "xpu_us": 187.783
+        },
+        {
+          "shape": "8192×4×5120",
+          "base_us": 815.806,
+          "xpu_us": 367.347
+        },
+        {
+          "shape": "8192×4×6144",
+          "base_us": 1174.6,
+          "xpu_us": 439.071
+        },
+        {
+          "shape": "8192×4×7168",
+          "base_us": 1304.922,
+          "xpu_us": 522.717
+        },
+        {
+          "shape": "32768×4×2560",
+          "base_us": 2000.422,
+          "xpu_us": 738.546
+        },
+        {
+          "shape": "32768×4×5120",
+          "base_us": 3242.825,
+          "xpu_us": 1455.092
+        },
+        {
+          "shape": "32768×4×6144",
+          "base_us": 4678.831,
+          "xpu_us": 1736.369
+        },
+        {
+          "shape": "32768×4×7168",
+          "base_us": 5199.662,
+          "xpu_us": 2076.415
+        },
+        {
+          "shape": "2×1024×4×6144",
+          "base_us": 295.395,
+          "xpu_us": 89.943
+        },
+        {
+          "shape": "3×1024×4×6144",
+          "base_us": 445.595,
+          "xpu_us": 172.502
+        },
+        {
+          "shape": "2×4096×4×6144",
+          "base_us": 1174.741,
+          "xpu_us": 442.26
+        },
+        {
+          "shape": "3×8192×4×6144",
+          "base_us": 3513.41,
+          "xpu_us": 1337.927
+        }
+      ]
+    },
+    {
+      "api": "gemm_syrk",
+      "title": "GEMM SYRK",
+      "summary": "对称自乘与残差融合",
+      "dtype": "BF16",
+      "baseline": "CANN 矩阵乘",
+      "shape": "5×4608×7168",
+      "featured": false,
+      "rows": [
+        {
+          "shape": "5×2304×7168",
+          "base_us": 979.8254999999999,
+          "xpu_us": 522.8275
+        },
+        {
+          "shape": "5×4608×7168",
+          "base_us": 3556.112,
+          "xpu_us": 1918.3025
+        },
+        {
+          "shape": "5×4608×4608",
+          "base_us": 2289.723,
+          "xpu_us": 1246.4969999999998
+        },
+        {
+          "shape": "1×6144×7168",
+          "base_us": 1259.0965,
+          "xpu_us": 672.4680000000001
+        },
+        {
+          "shape": "1×7168×7168",
+          "base_us": 1713.652,
+          "xpu_us": 911.6995
+        },
+        {
+          "shape": "1×7168×32256",
+          "base_us": 7676.849,
+          "xpu_us": 4064.327
+        },
+        {
+          "shape": "5×1792×3584",
+          "base_us": 287.7675,
+          "xpu_us": 161.4525
+        },
+        {
+          "shape": "5×3584×3584",
+          "base_us": 1117.0145,
+          "xpu_us": 605.557
+        },
+        {
+          "shape": "1×3584×3840",
+          "base_us": 237.3375,
+          "xpu_us": 138.0195
+        },
+        {
+          "shape": "1×3584×3584",
+          "base_us": 221.8635,
+          "xpu_us": 129.01999999999998
+        },
+        {
+          "shape": "1×3584×32256",
+          "base_us": 1925.069,
+          "xpu_us": 1109.3805
+        }
+      ]
+    },
+    {
+      "api": "grouped_matmul_activation_quant",
+      "title": "Grouped MM + GeLU + MXFP8",
+      "summary": "分组矩阵乘、GeLU 与 MX 量化",
+      "dtype": "MXFP8",
+      "baseline": "CANN",
+      "shape": "4096×3584 · N=3584 · E=2",
+      "featured": false,
+      "rows": [
+        {
+          "shape": "4096×3584 · N=3584 · E=2",
+          "base_us": 146.037,
+          "xpu_us": 140.4915
+        },
+        {
+          "shape": "4096×7168 · N=4608 · E=2",
+          "base_us": 338.9575,
+          "xpu_us": 371.05
+        }
+      ]
+    },
+    {
+      "api": "fused_quant_payload",
+      "title": "Quant Payload",
+      "summary": "量化与通信打包",
+      "dtype": "BF16",
+      "baseline": "单算子拼接",
+      "shape": "16×2560",
+      "featured": false,
+      "rows": [
+        {
+          "shape": "16×2560",
+          "base_us": 53.192499999999995,
+          "xpu_us": 3.697
+        }
+      ],
+      "task_counts": [
+        25,
+        1
+      ]
+    },
+    {
+      "api": "fused_send_slots",
+      "title": "Send Slots",
+      "summary": "专家结果槽位整理",
+      "dtype": "BF16",
+      "baseline": "单算子拼接",
+      "shape": "256×2560",
+      "featured": false,
+      "rows": [
+        {
+          "shape": "256×2560",
+          "base_us": 22.519,
+          "xpu_us": 3.457
+        }
+      ],
+      "task_counts": [
+        10,
+        1
+      ]
+    },
+    {
+      "api": "fused_owner_combine",
+      "title": "Owner Combine",
+      "summary": "专家输出加权合并",
+      "dtype": "BF16",
+      "baseline": "单算子拼接",
+      "shape": "2×16×8×2560",
+      "featured": false,
+      "rows": [
+        {
+          "shape": "2×16×8×2560",
+          "base_us": 32.5865,
+          "xpu_us": 3.5395
+        }
+      ],
+      "task_counts": [
+        11,
+        1
+      ]
+    },
+    {
+      "api": "muon_gram_ns",
+      "title": "Muon Gram-NS",
+      "summary": "Muon 五轮正交化",
+      "dtype": "BF16",
+      "baseline": "单算子拼接",
+      "shape": "2304×7168",
+      "featured": false,
+      "rows": [
+        {
+          "shape": "1792×3584",
+          "base_us": 1029.7035,
+          "xpu_us": 535.4825000000001
+        },
+        {
+          "shape": "2304×7168",
+          "base_us": 2814.3599999999997,
+          "xpu_us": 1415.3654999999999
+        },
+        {
+          "shape": "3584×3584",
+          "base_us": 3878.1625,
+          "xpu_us": 1940.634
+        }
+      ],
+      "task_counts": [
+        46,
+        3
+      ]
+    },
+    {
+      "api": "engram_mhc",
+      "title": "Engram mHC",
+      "summary": "Engram 四路残差融合",
+      "dtype": "BF16",
+      "baseline": "单算子拼接",
+      "shape": "4096×4×3584 · K=3840",
+      "featured": false,
+      "rows": [
+        {
+          "shape": "1024×4×3584 · K=3840",
+          "base_us": 1073.8445000000002,
+          "xpu_us": 406.9495
+        },
+        {
+          "shape": "2048×4×3584 · K=3840",
+          "base_us": 2397.265,
+          "xpu_us": 847.951
+        },
+        {
+          "shape": "4096×4×3584 · K=3840",
+          "base_us": 4823.0585,
+          "xpu_us": 1514.9995
+        }
+      ],
+      "task_counts": [
+        40,
+        1
+      ]
+    },
+    {
+      "api": "engram_mhc_backward",
+      "title": "Engram mHC Backward",
+      "summary": "Engram 四路残差反向",
+      "dtype": "BF16",
+      "baseline": "单算子拼接",
+      "shape": "1024×4×3584 · K=3840",
+      "featured": false,
+      "rows": [
+        {
+          "shape": "1024×4×3584 · K=3840",
+          "base_us": 2965.111,
+          "xpu_us": 653.4404999999999
+        }
+      ],
+      "task_counts": [
+        101,
+        1
+      ]
+    }
+  ]
+}

@@ -6,11 +6,14 @@ import json
 import math
 from pathlib import Path
 import sys
+from homepage_catalog import PAGES_URL
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 BEGIN = "<!-- BEGIN homepage-performance -->"
 END = "<!-- END homepage-performance -->"
+REPO_URL = "https://github.com/JPWang-CS/xpu-kernels"
+
 
 
 def load(name, method, operator):
@@ -80,12 +83,22 @@ def homepage(snapshot=None):
                         f'**{len(measured)} 个算子**　 ·　**{total} 组 Ascend 950DT 实测**　 ·　'
                         f'**{gpu} 组 NVIDIA L20X 实测**\n\n</div>')
     if any("result" in e for e in measured):
-        sections.append("![Ascend 950DT 典型输入的基线耗时与加速比，按基线耗时从低到高轮播](docs/assets/benchmark-speedups.gif)")
+        sections.append(
+            "[![Ascend 950DT 典型输入的基线耗时与加速比，按基线耗时从低到高轮播]"
+            f"(docs/assets/benchmark-speedups.gif)]({PAGES_URL})"
+        )
+        sections.append(
+            '<div align="center">\n\n'
+            f'<kbd> <a href="{PAGES_URL}"><b>🧭 打开交互图 · 选择算子和输入尺寸 ↗</b></a> </kbd>'
+            '\n\n</div>'
+        )
     if any(e.get("featured") for e in measured):
         sections.append("<details>\n<summary>查看 RMSNorm 与 mHC Post Backward 耗时对比</summary>\n\n"
                         "![Ascend 950DT · RMSNorm 和 mHC Post Backward 与 CANN 原生内核对照](docs/assets/benchmark-featured.png)\n\n</details>")
     sections.extend(['<a id="operators"></a>', "## ⚡ Ascend 950DT 性能实测"])
     if measured:
+        if any("result" in e for e in measured):
+            sections.append("展开算子名查看接口和耗时变化，点击加速比查看优化方案，点击 ↗ 在图中定位。")
         sections.append(overview(measured, [e["api"] for e in measured]))
     if total:
         for item in measured:

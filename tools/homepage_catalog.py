@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+from html import escape
 import json
 import math
 from collections.abc import Mapping, Sequence
@@ -37,6 +38,7 @@ def _parse_shape(val: Any, ctx: str) -> tuple[int, ...]:
 
 
 ROOT = Path(__file__).resolve().parents[1]
+PAGES_URL = "https://jpwang-cs.github.io/xpu-kernels/"
 METHODS = {"msprof Task Duration(us)": "Kernel"}
 MATCH = ("inputs", "operator", "shape", "device", "hardware", "dtype", "measurement_method", "torch",
          "runtime", "warmup_iterations", "cache_policy", "clock_control", "measurement_scope",
@@ -328,7 +330,14 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
                 if show_tasks:
                     before, after = entry["task_counts"]
                     tasks = f" `{before} → {after}` |"
-                rows.append(f"| {link} | {ratio} | {shape_str} |{tasks} {nat_us:.2f} → {opt_us:.2f} |")
+                if entry.get("matrix"):
+                    delta = nat_us - opt_us
+                    change = "节省" if delta >= 0 else "增加"
+                    link = (f"<details><summary>{escape(title)}</summary>{escape(summary)}<br>"
+                            f"{len(entry['matrix'])} 组输入 · 单次{change} {abs(delta):.2f} μs<br>"
+                            f'<a href="{doc}/README.md">接口与示例</a></details>')
+                pages = f"[↗]({PAGES_URL}#{api})"
+                rows.append(f"| {link} | {ratio} {pages} | {shape_str} |{tasks} {nat_us:.2f} → {opt_us:.2f} |")
             elif absolute_only:
                 rows.append(f"| {link} · [实测]({doc}/optimization.md) | {shape_str} | {latency} |")
             elif "absolute_us" in entry:

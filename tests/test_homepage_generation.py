@@ -51,6 +51,28 @@ class HomepageGenerationTests(unittest.TestCase):
             native, winner = panel["latency_us"]
             self.assertIn(f"{native:.2f} → {winner:.2f}", block)
 
+    def test_pages_matches_every_measured_pair(self):
+        import json
+        from render_homepage_performance import benchmarks_json
+        entries, _ = catalog()
+        data = json.loads(benchmarks_json(entries))
+        saved = json.loads((ROOT / "docs/benchmarks.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved, data)
+        ops = {op["api"]: op for op in data["operators"]}
+        self.assertEqual(len(ops), len(data["operators"]))
+        self.assertEqual(set(ops), {e["api"] for e in entries if "result" in e})
+        block = homepage()
+        for e in entries:
+            if "result" not in e:
+                continue
+            op = ops[e["api"]]
+            self.assertIn(data["pages"].rstrip("/") + "/#" + e["api"], block)
+            self.assertEqual(op["shape"], e["workload"])
+            self.assertEqual(op["baseline"], e.get("baseline_label", "CANN"))
+            self.assertEqual([(r["shape"], r["base_us"], r["xpu_us"]) for r in op["rows"]],
+                             e["matrix"])
+        self.assertEqual(json.loads(benchmarks_json([{"absolute_us": 3}, {"status": "pending"}]))["operators"], [])
+
     def test_speedup_map_uses_representative_pairs(self):
         entries, _ = catalog()
         points = speedup_map(entries)
@@ -148,7 +170,7 @@ class HomepageGenerationTests(unittest.TestCase):
         visible, more = page.split("<details>\n<summary>展开其余 5 个算子</summary>")
         self.assertIn("/op14/optimization.md", visible)
         self.assertEqual(visible.count("/optimization.md"), 10)
-        self.assertEqual(more.split("</details>")[0].count("/optimization.md"), 5)
+        self.assertEqual(more.rsplit("</details>", 1)[0].count("/optimization.md"), 5)
         for row in rows:
             self.assertEqual(page.count(f"/{row['api']}/optimization.md"), 1)
 

@@ -1,0 +1,1730 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="xpu-kernels Ascend 950DT 算子内核实测交互看板：对比 CANN 原生算子与单算子拼接基线的 msprof 内核耗时与加速比。">
+<title>xpu-kernels · 算子性能实测交互图</title>
+<style>
+:root {
+  --bg-deep: #050e1c;
+  --bg-panel: #081629;
+  --bg-elevated: #0c1f38;
+  --bg-control: #0e233e;
+  --bg-control-hover: #153053;
+  --border: #1d3552;
+  --border-subtle: #152942;
+  --text: #ecf5ff;
+  --text-secondary: #b9cde5;
+  --muted: #88a2c0;
+  --cyan: #3ee8dc;
+  --purple: #b69aff;
+  --warn: #ffad75;
+  --bar-base: #607d9f;
+  --accent: var(--cyan);
+  --shadow: 0 22px 54px rgba(2, 7, 16, 0.56);
+  --radius-lg: 18px;
+  --radius-md: 11px;
+  --radius-sm: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg-deep);
+  color: var(--text);
+}
+
+body {
+  min-height: 100vh;
+  margin: 0 auto;
+  max-width: 1440px;
+  padding: 24px 28px 36px;
+  background:
+    radial-gradient(920px 460px at 12% -10%, rgba(22, 82, 128, 0.44), transparent 64%),
+    radial-gradient(760px 420px at 88% -6%, rgba(88, 62, 156, 0.24), transparent 62%),
+    var(--bg-deep);
+  color: var(--text);
+  font: 15px/1.55 "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+a, button, select, input {
+  font: inherit;
+  color: inherit;
+}
+
+button, select {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent, var(--cyan));
+  outline-offset: 2px;
+}
+
+/* Top Brand & Repo Navigation */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--text);
+  padding: 4px 8px 4px 2px;
+  border-radius: var(--radius-sm);
+  transition: opacity 0.18s;
+}
+
+.brand:hover {
+  opacity: 0.9;
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgba(62, 232, 220, 0.22), rgba(182, 154, 255, 0.22));
+  border: 1px solid rgba(62, 232, 220, 0.45);
+  display: inline-grid;
+  place-items: center;
+  box-shadow: 0 0 20px rgba(62, 232, 220, 0.16);
+}
+
+.brand-name {
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+}
+
+.brand-sub {
+  font-size: 12.5px;
+  color: var(--cyan);
+  background: rgba(62, 232, 220, 0.1);
+  border: 1px solid rgba(62, 232, 220, 0.28);
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.meta-pill {
+  font-size: 13px;
+  color: var(--text-secondary);
+  background: rgba(12, 31, 56, 0.72);
+  border: 1px solid var(--border-subtle);
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-control);
+  color: var(--text-secondary);
+  padding: 7px 13px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 0.18s, background 0.18s, color 0.18s, transform 0.12s;
+}
+
+.btn:hover {
+  border-color: var(--accent, var(--cyan));
+  background: var(--bg-control-hover);
+  color: var(--text);
+}
+
+.btn-repo {
+  color: var(--text);
+  border-color: #2b4c73;
+  background: linear-gradient(180deg, #132c4c, #0d213a);
+}
+
+.btn-repo:hover {
+  border-color: var(--cyan);
+}
+
+.btn-reset.dirty {
+  color: var(--cyan);
+  border-color: rgba(62, 232, 220, 0.6);
+  background: rgba(62, 232, 220, 0.1);
+}
+
+/* Main Dashboard Card */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 370px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.chart-pane {
+  padding: 20px 18px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 0 8px 10px;
+}
+
+.title-block h1 {
+  font-size: 19px;
+  font-weight: 700;
+  margin: 0;
+  letter-spacing: -0.2px;
+}
+
+.title-block p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-control);
+  color: var(--text-secondary);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: border-color 0.16s, background 0.16s, color 0.16s;
+}
+
+.filter-btn:hover {
+  border-color: var(--accent, var(--text));
+  background: var(--bg-control-hover);
+  color: var(--text);
+}
+
+.filter-btn[aria-pressed="true"] {
+  border-color: var(--accent, var(--text));
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--accent, var(--text));
+  font-weight: 600;
+}
+
+.filter-count {
+  font-size: 11.5px;
+  opacity: 0.78;
+}
+
+.plot-wrap {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+svg.scatter {
+  display: block;
+  width: 100%;
+  height: auto;
+  font: 13px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  user-select: none;
+}
+
+svg.scatter text {
+  fill: var(--muted);
+}
+
+g.pt {
+  cursor: pointer;
+  outline: none;
+}
+
+g.pt text.pt-label {
+  fill: #dce9fa;
+  font-size: 13.5px;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: var(--bg-panel);
+  stroke-width: 4.5px;
+  stroke-linejoin: round;
+  transition: fill 0.15s;
+}
+
+g.pt:hover text.pt-label,
+g.pt:focus-visible text.pt-label,
+g.pt.chosen text.pt-label {
+  fill: var(--accent);
+  font-weight: 700;
+}
+
+g.pt:hover .pt-shape,
+g.pt:focus-visible .pt-shape {
+  stroke: #ffffff;
+  stroke-width: 1.8px;
+}
+
+g.pt:focus-visible .pt-halo {
+  stroke: #ffffff;
+  stroke-width: 1.8px;
+  stroke-dasharray: 3 2;
+  fill-opacity: 0.28;
+}
+
+.pulse-ring {
+  animation: pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    stroke-opacity: 0.32;
+  }
+}
+
+.chart-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 10px 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.kbd-tip kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  font-size: 11px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+
+/* Sidebar Inspector Card */
+.inspector {
+  background: linear-gradient(160deg, #102540 0%, #0a192e 100%);
+  border-left: 1px solid var(--border);
+  padding: 22px 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.badge-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(8, 22, 41, 0.65);
+  color: var(--text-secondary);
+}
+
+.pill-accent {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, rgba(8, 22, 41, 0.7));
+}
+
+.op-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.op-header h2 {
+  font-size: 21px;
+  line-height: 1.25;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+.api-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.api-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 1px 6px;
+  margin-left: -6px;
+  border-radius: 5px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.api-link:hover {
+  color: var(--accent);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.op-summary {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* Shape Selector & Filter */
+.shape-box {
+  background: rgba(6, 16, 31, 0.55);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shape-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.shape-tag {
+  font-size: 11.5px;
+  color: var(--cyan);
+  font-weight: 600;
+}
+
+.shape-controls {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 32px;
+  gap: 6px;
+  align-items: center;
+}
+
+.step-btn {
+  height: 36px;
+  border: 1px solid var(--border);
+  background: var(--bg-control);
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.step-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--bg-control-hover);
+  color: var(--text);
+}
+
+.step-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.shape-controls select {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--border);
+  background: var(--bg-control);
+  color: var(--text);
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+}
+
+.shape-controls select:hover {
+  border-color: var(--accent);
+}
+
+.shape-explorer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shape-explorer[hidden],
+.shape-search[hidden],
+.pill[hidden],
+.shape-tag[hidden] {
+  display: none !important;
+}
+
+.shape-search input {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: rgba(10, 25, 45, 0.9);
+  color: var(--text);
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+
+.shape-search input::placeholder {
+  color: var(--muted);
+}
+
+.shape-search input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.shape-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 108px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.shape-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(14, 35, 62, 0.72);
+  color: var(--text-secondary);
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.shape-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.shape-chip.active {
+  border-color: var(--accent);
+  background: rgba(62, 232, 220, 0.13);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.shape-chip.slow b {
+  color: var(--warn);
+}
+
+.shape-chip b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Metrics & Latency Comparison */
+.metric-hero {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.gain-value {
+  font-size: 46px;
+  font-weight: 800;
+  letter-spacing: -1.8px;
+  line-height: 1.05;
+  color: var(--accent);
+}
+
+.gain-caption {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.delta-line {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(6, 16, 31, 0.5);
+  border-left: 3px solid var(--accent);
+}
+
+.delta-line.slow {
+  border-left-color: var(--warn);
+  color: #ffd7bd;
+}
+
+.bars-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bar-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.bar-label span {
+  color: var(--muted);
+}
+
+.bar-label b {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.bar-track {
+  height: 8px;
+  background: #182c47;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.24s ease;
+}
+
+.doc-links {
+  margin-top: auto;
+  padding-top: 6px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.doc-primary,
+.doc-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 13px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background 0.16s, border-color 0.16s, color 0.16s;
+}
+
+.doc-primary {
+  background: rgba(62, 232, 220, 0.13);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+.doc-primary:hover {
+  background: rgba(62, 232, 220, 0.22);
+}
+
+.doc-secondary {
+  background: var(--bg-control);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.doc-secondary:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* Operator Cards Grid */
+.tiles-section {
+  margin: 16px 0 18px;
+}
+
+.tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  text-align: left;
+  border: 1px solid var(--border-subtle);
+  background: rgba(11, 27, 48, 0.85);
+  border-radius: var(--radius-md);
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  transition: border-color 0.16s, background 0.16s, transform 0.12s;
+}
+
+.tile:hover {
+  border-color: var(--accent);
+  background: #112947;
+}
+
+.tile[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: linear-gradient(145deg, #153154, #0d213b);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.tile-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tile-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.tile-dot {
+  font-size: 11px;
+  color: var(--accent);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.tile-shape {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tile-bottom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tile-gain {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: -0.5px;
+}
+
+.tile-gain.slow {
+  color: var(--warn);
+}
+
+.tile-us {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* Status / Loading / Error */
+.status-msg {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.status-msg code {
+  background: var(--bg-elevated);
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: var(--text);
+}
+
+/* Footer */
+.page-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--muted);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 14px;
+}
+
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.footer-links a {
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.footer-links a:hover {
+  color: var(--cyan);
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 1120px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+  .inspector {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .tiles-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  body {
+    padding: 14px 12px 28px;
+  }
+  .brand-name {
+    font-size: 20px;
+  }
+  .chart-pane {
+    padding: 14px 10px 10px;
+  }
+  .inspector {
+    padding: 18px 15px;
+  }
+  svg.scatter {
+    width: 100%;
+  }
+  .tiles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .kbd-tip {
+    display: none;
+  }
+  .doc-links {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand-group">
+    <a class="brand" id="brandLink" href="https://github.com/JPWang-CS/xpu-kernels">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2.5L20.2 7.25V16.75L12 21.5L3.8 16.75V7.25L12 2.5Z" stroke="#3ee8dc" stroke-width="1.8"/>
+          <circle cx="12" cy="12" r="3.2" fill="#b69aff"/>
+        </svg>
+      </span>
+      <span class="brand-name">xpu-kernels</span>
+      <span class="brand-sub">性能实测</span>
+    </a>
+    <span class="meta-pill" id="meta">正在加载实测数据…</span>
+  </div>
+  <div class="top-actions">
+    <button class="btn btn-reset" id="reset" type="button" title="将所有算子恢复为典型输入并显示全部分组">↺ 恢复典型输入</button>
+    <a class="btn" id="docsLink" href="https://github.com/JPWang-CS/xpu-kernels/blob/main/docs/operators/README.md">算子文档</a>
+    <a class="btn" id="matrixLink" href="https://github.com/JPWang-CS/xpu-kernels/blob/main/docs/performance/kernel-matrix.md">完整矩阵</a>
+    <a class="btn btn-repo" id="repoLink" href="https://github.com/JPWang-CS/xpu-kernels">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+      </svg>
+      <span>GitHub 仓库 ↗</span>
+    </a>
+  </div>
+</header>
+
+<main class="workspace">
+  <section class="chart-pane" aria-label="加速比散点图">
+    <nav class="toolbar" aria-label="基线类型筛选">
+      <div class="title-block">
+        <h1>基线耗时与同卡加速比</h1>
+        <p>双对数刻度 · 纵轴 1× 虚线之上为加速，之下为慢于基线</p>
+      </div>
+      <div class="filter-bar" id="filter"></div>
+    </nav>
+    <div class="plot-wrap" id="plot">
+      <div class="status-msg">正在读取 <code>benchmarks.json</code>…</div>
+    </div>
+    <div class="chart-hint">
+      <span>点选散点、标签或下方卡片查看详情；切换 Shape 后坐标实时移动（虚线圈为 ★ 典型输入）。</span>
+      <span class="kbd-tip"><kbd>Tab</kbd> 聚焦散点 · <kbd>←</kbd> <kbd>→</kbd> 切换算子 · <kbd>Enter</kbd> 选中</span>
+    </div>
+  </section>
+
+  <aside class="inspector" id="panel" aria-live="polite">
+    <div class="badge-row">
+      <span class="pill pill-accent" id="kind">—</span>
+      <span class="pill" id="dtype">—</span>
+      <span class="pill" id="tasks" hidden></span>
+    </div>
+    <div class="op-header">
+      <h2 id="name">—</h2>
+      <div class="api-line">
+        <a class="api-link" id="anchor" href="#" title="直达此算子的深链">#api</a>
+      </div>
+      <p class="op-summary" id="summary"></p>
+    </div>
+
+    <div class="shape-box">
+      <div class="shape-head">
+        <label for="shapes" id="count">输入尺寸 (Shape)</label>
+        <span class="shape-tag" id="shapeCustomTag" hidden>已切换尺寸</span>
+      </div>
+      <div class="shape-controls">
+        <button class="step-btn" id="prevShape" type="button" aria-label="上一组输入尺寸" title="上一组输入尺寸">‹</button>
+        <select id="shapes" aria-label="选择输入尺寸"></select>
+        <button class="step-btn" id="nextShape" type="button" aria-label="下一组输入尺寸" title="下一组输入尺寸">›</button>
+      </div>
+      <div class="shape-explorer" id="shapeExplorer" hidden>
+        <div class="shape-search" id="shapeSearchWrap" hidden>
+          <input id="shapeQuery" type="search" placeholder="筛选尺寸（如 8192、6144、3584）…" aria-label="按关键字筛选输入尺寸">
+        </div>
+        <div class="shape-list" id="shapeList" role="group" aria-label="快速切换输入尺寸"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="metric-hero">
+        <div class="gain-value" id="gain">—</div>
+        <span class="gain-caption">加速比 = 基线 ÷ 本库</span>
+      </div>
+    </div>
+    <p class="delta-line" id="saving">—</p>
+    <div class="bars-box" id="bars"></div>
+
+    <div class="doc-links">
+      <a class="doc-primary" id="more" href="https://github.com/JPWang-CS/xpu-kernels" target="_blank" rel="noopener">阅读优化方案 ↗</a>
+      <a class="doc-secondary" id="apiDoc" href="https://github.com/JPWang-CS/xpu-kernels" target="_blank" rel="noopener">API 接口 ↗</a>
+    </div>
+  </aside>
+</main>
+
+<section class="tiles-section" aria-label="算子列表">
+  <div class="tiles-grid" id="tiles"></div>
+</section>
+
+<footer class="page-footer">
+  <span>全部耗时均为同一台 Ascend 950DT 上 msprof 采集的单次调用设备内核总耗时中位数（μs）。</span>
+  <div class="footer-links">
+    <a id="footerMatrixLink" href="https://github.com/JPWang-CS/xpu-kernels/blob/main/docs/performance/kernel-matrix.md">全部实测与 GPU 对照 ↗</a>
+    <a id="footerBenchLink" href="https://github.com/JPWang-CS/xpu-kernels/blob/main/docs/benchmarking.md">采集与复现方法 ↗</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+
+  const CYAN = '#3ee8dc';
+  const PURPLE = '#b69aff';
+  const WARN = '#ffad75';
+  const isComposed = (op) => op.baseline === '单算子拼接';
+  const accentOf = (op) => (isComposed(op) ? PURPLE : CYAN);
+  const rowOf = (op) => op.rows[op.choice];
+  const ratioOf = (r) => r.base_us / r.xpu_us;
+  const repIndex = (op) => {
+    const idx = op.rows.findIndex((r) => r.shape === op.shape);
+    return idx >= 0 ? idx : 0;
+  };
+
+  let repoUrl = 'https://github.com/JPWang-CS/xpu-kernels';
+  let operators = [];
+  let current = 0;
+  let group = 0;
+  let axisBounds = null;
+  let shapeFilterText = '';
+
+  const measureCanvas = document.createElement('canvas');
+  const measureCtx = measureCanvas.getContext ? measureCanvas.getContext('2d') : null;
+  function measureLabel(text, bold) {
+    if (measureCtx) {
+      measureCtx.font = (bold ? '700 ' : '500 ') + '13.5px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+      return Math.ceil(measureCtx.measureText(text).width) + 8;
+    }
+    let w = 8;
+    for (const ch of text) {
+      w += ch.charCodeAt(0) > 255 ? 14 : (/[A-Z+]/.test(ch) ? 9.4 : 7.6);
+    }
+    return Math.ceil(w);
+  }
+
+  function defaultOperatorIndex(list) {
+    if (!list.length) return 0;
+    let best = 0;
+    let bestScore = -1;
+    list.forEach((op, idx) => {
+      const score = (op.featured ? 1000 : 0) + op.rows.length;
+      if (score > bestScore) {
+        bestScore = score;
+        best = idx;
+      }
+    });
+    return best;
+  }
+
+  function visible(op) {
+    if (!group) return true;
+    return (isComposed(op) ? 2 : 1) === group;
+  }
+
+  function computeAxisBounds(list) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const op of list) {
+      for (const r of op.rows) {
+        const y = ratioOf(r);
+        if (r.base_us < minX) minX = r.base_us;
+        if (r.base_us > maxX) maxX = r.base_us;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    if (!Number.isFinite(minX)) {
+      minX = 14;
+      maxX = 9000;
+      minY = 0.72;
+      maxY = 20;
+    }
+    const x0 = Math.min(14, minX * 0.65);
+    const x1 = Math.max(9200, maxX * 1.32);
+    const y0 = Math.min(0.72, minY * 0.8);
+    const y1 = Math.max(19, maxY * 1.36);
+
+    const xTicks = [];
+    for (let exp = -1; exp <= 6; exp++) {
+      const base = Math.pow(10, exp);
+      for (const m of [1, 2, 5]) {
+        const v = m * base;
+        if (v >= x0 * 1.12 && v <= x1 * 0.92) xTicks.push(v);
+      }
+    }
+
+    const yTicks = [];
+    for (let k = -3; k <= 8; k++) {
+      const v = Math.pow(2, k);
+      if (v >= y0 * 1.08 && v <= y1 * 0.92) yTicks.push(v);
+    }
+    if (!yTicks.includes(1)) {
+      yTicks.push(1);
+      yTicks.sort((a, b) => a - b);
+    }
+
+    return { x0, x1, y0, y1, xTicks, yTicks };
+  }
+
+  function segIntersectsBox(ax, ay, bx, by, x0, y0, x1, y1) {
+    const steps = 6;
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      const px = ax + (bx - ax) * t;
+      const py = ay + (by - ay) * t;
+      if (px >= x0 && px <= x1 && py >= y0 && py <= y1) return true;
+    }
+    return false;
+  }
+
+  function ccw(ax, ay, bx, by, cx, cy) {
+    return (cy - ay) * (bx - ax) > (by - ay) * (cx - ax);
+  }
+
+  function segsCross(ax, ay, bx, by, cx, cy, dx, dy) {
+    return ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
+           ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy);
+  }
+
+  function placeLabels(visIndices, coords, L, R, T, B, yParity) {
+    const placements = new Map();
+    const placedBoxes = [];
+    const placedLeaders = [];
+
+    const ordered = [...visIndices].sort((a, b) => {
+      if (a === current) return -1;
+      if (b === current) return 1;
+      let crowdA = 0;
+      let crowdB = 0;
+      for (const k of visIndices) {
+        if (k !== a) {
+          const d2 = (coords[a][0] - coords[k][0]) ** 2 + (coords[a][1] - coords[k][1]) ** 2;
+          crowdA += 1 / (1 + d2 / 2600);
+        }
+        if (k !== b) {
+          const d2 = (coords[b][0] - coords[k][0]) ** 2 + (coords[b][1] - coords[k][1]) ** 2;
+          crowdB += 1 / (1 + d2 / 2600);
+        }
+      }
+      return crowdB - crowdA;
+    });
+
+    const dxs = [16, 28, 44, 60];
+    const dys = [0, -24, 24, -48, 48, -72, 72, -96, 96, -120, 120];
+    const bh = 22;
+
+    for (const i of ordered) {
+      const op = operators[i];
+      const [x, y] = coords[i];
+      const w = measureLabel(op.title, i === current);
+      const prefDir = x > L + (R - L) * 0.62 ? -1 : 1;
+      const dirs = [prefDir, -prefDir];
+
+      let best = null;
+      let bestCost = Infinity;
+
+      for (const dy of dys) {
+        for (const dx of dxs) {
+          for (const dir of dirs) {
+            const ax = x + dir * dx;
+            const ay = y + dy;
+            const x0 = dir === 1 ? ax - 2 : ax - w + 2;
+            const x1 = x0 + w;
+            const y0 = ay - bh / 2;
+            const y1 = ay + bh / 2;
+
+            let cost = Math.hypot(dx - 16, dy * 1.12) + (dir !== prefDir ? 9 : 0);
+
+            if (x0 < L - 6) cost += 2e6 + (L - 6 - x0) * 1200;
+            if (x1 > R + 16) cost += 2e6 + (x1 - (R + 16)) * 1200;
+            if (y0 < T - 14) cost += 2e6 + (T - 14 - y0) * 1200;
+            if (y1 > B - 4) cost += 2e6 + (y1 - (B - 4)) * 1200;
+
+            if (y0 < yParity + 3 && y1 > yParity - 3) cost += 14;
+
+            for (const k of visIndices) {
+              const [px, py] = coords[k];
+              const cx = Math.max(x0 - 5, Math.min(px, x1 + 5));
+              const cy = Math.max(y0 - 3, Math.min(py, y1 + 3));
+              const d2 = (px - cx) ** 2 + (py - cy) ** 2;
+              if (d2 < 196) {
+                cost += 8e5 + (196 - d2) * 500;
+              }
+            }
+
+            for (const [bx0, by0, bx1, by1] of placedBoxes) {
+              const ox = Math.min(x1 + 5, bx1) - Math.max(x0 - 5, bx0);
+              const oy = Math.min(y1 + 3, by1) - Math.max(y0 - 3, by0);
+              if (ox > 0 && oy > 0) {
+                cost += 2.2e6 + ox * oy * 600;
+              }
+              if (segIntersectsBox(x, y, ax, ay, bx0 - 2, by0 - 2, bx1 + 2, by1 + 2)) {
+                cost += 3.2e5;
+              }
+            }
+
+            for (const [lx0, ly0, lx1, ly1] of placedLeaders) {
+              if ((lx0 !== x || ly0 !== y) && segsCross(x, y, ax, ay, lx0, ly0, lx1, ly1)) {
+                cost += 1.6e5;
+              }
+            }
+
+            if (cost < bestCost) {
+              bestCost = cost;
+              best = { dir, ax, ay, x0, y0, x1, y1, dx };
+              if (cost < 1) break;
+            }
+          }
+        }
+      }
+
+      placements.set(i, best);
+      placedBoxes.push([best.x0, best.y0, best.x1, best.y1]);
+      placedLeaders.push([x, y, best.ax, best.ay]);
+    }
+
+    return placements;
+  }
+
+  function hasCustomState() {
+    if (group !== 0) return true;
+    return operators.some((op) => op.choice !== repIndex(op));
+  }
+
+  function syncUrlHash(api) {
+    if (!api) return;
+    const target = '#' + api;
+    if (location.hash !== target) {
+      history.replaceState(null, '', target);
+    }
+  }
+
+  function renderShapeChips(op) {
+    const explorer = $('shapeExplorer');
+    const searchWrap = $('shapeSearchWrap');
+    const listEl = $('shapeList');
+    if (op.rows.length <= 1) {
+      explorer.hidden = true;
+      return;
+    }
+    explorer.hidden = false;
+    searchWrap.hidden = op.rows.length < 5;
+    const q = shapeFilterText.trim().toLowerCase();
+    const items = [];
+    op.rows.forEach((r, idx) => {
+      if (q && !r.shape.toLowerCase().includes(q)) return;
+      const ratio = ratioOf(r);
+      const isRep = r.shape === op.shape;
+      const active = idx === op.choice;
+      const slow = ratio < 1;
+      items.push(
+        '<button type="button" class="shape-chip' +
+        (active ? ' active' : '') +
+        (slow ? ' slow' : '') +
+        '" data-shape-idx="' + idx + '">' +
+        '<span>' + esc(r.shape) + (isRep ? ' ★' : '') + '</span>' +
+        '<b>' + ratio.toFixed(2) + '×</b></button>'
+      );
+    });
+    listEl.innerHTML = items.length
+      ? items.join('')
+      : '<span style="font-size:12px;color:var(--muted)">无匹配尺寸</span>';
+  }
+
+  function captureFocusToken() {
+    const el = document.activeElement;
+    if (!el || el === document.body) return null;
+    if (el.dataset && el.dataset.ptApi) return { kind: 'pt', key: el.dataset.ptApi };
+    if (el.dataset && el.dataset.tileApi) return { kind: 'tile', key: el.dataset.tileApi };
+    if (el.dataset && el.dataset.filterIdx !== undefined) return { kind: 'filter', key: el.dataset.filterIdx };
+    return null;
+  }
+
+  function restoreFocusToken(token) {
+    if (!token) return;
+    let target = null;
+    if (token.kind === 'pt') {
+      target = document.querySelector('[data-pt-api="' + token.key + '"]');
+    } else if (token.kind === 'tile') {
+      target = document.querySelector('[data-tile-api="' + token.key + '"]');
+    } else if (token.kind === 'filter') {
+      target = document.querySelector('[data-filter-idx="' + token.key + '"]');
+    }
+    if (target) target.focus({ preventScroll: true });
+  }
+
+  function choose(idx, opts = {}) {
+    if (!operators.length || idx < 0 || idx >= operators.length) return;
+    const prev = current;
+    current = idx;
+    if (prev !== current) {
+      shapeFilterText = '';
+      $('shapeQuery').value = '';
+    }
+    if (opts.updateHash !== false) {
+      syncUrlHash(operators[current].api);
+    }
+    draw();
+    if (opts.scrollMobile && window.innerWidth < 760) {
+      $('panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  function resetAll() {
+    operators.forEach((op) => {
+      op.choice = repIndex(op);
+    });
+    group = 0;
+    shapeFilterText = '';
+    $('shapeQuery').value = '';
+    current = defaultOperatorIndex(operators);
+    if (location.hash) {
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    draw();
+  }
+
+  function formatTickX(v) {
+    return v >= 1000 ? v.toLocaleString('en-US') : String(v);
+  }
+
+  function formatTickY(v) {
+    return (v < 1 ? Number(v.toFixed(2)) : v) + '×';
+  }
+
+  function draw() {
+    if (!operators.length) return;
+    const focusToken = captureFocusToken();
+
+    if (!visible(operators[current])) {
+      const fallback = operators.findIndex(visible);
+      if (fallback !== -1) current = fallback;
+    }
+
+    const op = operators[current];
+    const r = rowOf(op);
+    const ratio = ratioOf(r);
+    const col = accentOf(op);
+    const slow = ratio < 1;
+
+    $('reset').classList.toggle('dirty', hasCustomState());
+
+    const cannCount = operators.filter((o) => !isComposed(o)).length;
+    const compCount = operators.length - cannCount;
+    const filterDefs = [
+      { label: '全部', count: operators.length, accent: '#ecf5ff' },
+      { label: '● CANN 原生', count: cannCount, accent: CYAN },
+      { label: '◆ 单算子拼接', count: compCount, accent: PURPLE },
+    ];
+    $('filter').innerHTML = filterDefs.map((f, i) => (
+      '<button type="button" class="filter-btn" data-filter-idx="' + i + '" ' +
+      'aria-pressed="' + (group === i ? 'true' : 'false') + '" ' +
+      'style="--accent:' + f.accent + '">' +
+      '<span>' + esc(f.label) + '</span>' +
+      '<span class="filter-count">' + f.count + '</span></button>'
+    )).join('');
+
+    $('panel').style.setProperty('--accent', col);
+    $('kind').textContent = (isComposed(op) ? '◆ ' : '● ') + '对比 ' + op.baseline;
+    $('dtype').textContent = op.dtype;
+    if (op.choice === repIndex(op) && Array.isArray(op.task_counts) && op.task_counts.length === 2) {
+      $('tasks').hidden = false;
+      $('tasks').textContent = '任务 ' + op.task_counts[0] + ' → ' + op.task_counts[1];
+    } else {
+      $('tasks').hidden = true;
+    }
+
+    $('name').textContent = op.title;
+    $('anchor').textContent = '#' + op.api;
+    $('anchor').href = '#' + op.api;
+    $('summary').textContent = op.summary || '';
+
+    const defIdx = repIndex(op);
+    $('count').textContent = '输入尺寸 · ' + op.rows.length + ' 组 (★ 典型输入)';
+    $('shapeCustomTag').hidden = op.choice === defIdx;
+    $('shapes').innerHTML = op.rows.map((item, i) => {
+      const rr = ratioOf(item).toFixed(2) + '×';
+      const star = item.shape === op.shape ? ' ★' : '';
+      return '<option value="' + i + '"' + (i === op.choice ? ' selected' : '') + '>' +
+        esc(item.shape + star + '  (' + rr + ')') + '</option>';
+    }).join('');
+    $('prevShape').disabled = op.rows.length <= 1;
+    $('nextShape').disabled = op.rows.length <= 1;
+    renderShapeChips(op);
+
+    $('gain').textContent = ratio.toFixed(2) + '×';
+    $('gain').style.color = slow ? WARN : col;
+
+    const diff = Math.abs(r.base_us - r.xpu_us);
+    const pct = (Math.abs(1 - r.xpu_us / r.base_us) * 100).toFixed(1);
+    const savingEl = $('saving');
+    savingEl.classList.toggle('slow', slow);
+    if (r.base_us >= r.xpu_us) {
+      savingEl.textContent = '单次节省 ' + diff.toFixed(2) + ' μs（耗时降低 ' + pct + '%）';
+    } else {
+      savingEl.textContent = '单次增加 ' + diff.toFixed(2) + ' μs（耗时增加 ' + pct + '% · 慢于基线）';
+    }
+
+    const maxUs = Math.max(r.base_us, r.xpu_us);
+    $('bars').innerHTML = [
+      { label: op.baseline + ' 基线', val: r.base_us, color: '#607d9f' },
+      { label: 'xpu-kernels', val: r.xpu_us, color: slow ? WARN : col },
+    ].map((item) => (
+      '<div class="bar-group">' +
+      '<div class="bar-label"><span>' + esc(item.label) + '</span><b>' + item.val.toFixed(2) + ' μs</b></div>' +
+      '<div class="bar-track"><div class="bar-fill" style="width:' +
+      (item.val / maxUs * 100).toFixed(2) + '%;background:' + item.color + '"></div></div>' +
+      '</div>'
+    )).join('');
+
+    $('more').href = repoUrl + '/blob/main/docs/operators/' + encodeURIComponent(op.api) + '/optimization.md';
+    $('apiDoc').href = repoUrl + '/blob/main/docs/operators/' + encodeURIComponent(op.api) + '/README.md';
+
+    // SVG Scatter Plot
+    const width = Math.max(480, Math.min(920, $('plot').clientWidth));
+    const L = width < 620 ? 44 : 66;
+    const R = width - 24;
+    const T = 36;
+    const B = 396;
+    const { x0, x1, y0, y1, xTicks, yTicks } = axisBounds;
+    const logXSpan = Math.log(x1 / x0);
+    const logYSpan = Math.log(y1 / y0);
+    const X = (n) => L + (R - L) * (Math.log(n / x0) / logXSpan);
+    const Y = (n) => B - (B - T) * (Math.log(n / y0) / logYSpan);
+    const yParity = Y(1);
+
+    let svg = '<svg class="scatter" viewBox="0 0 ' + width + ' 462" role="group" aria-label="算子基线耗时与加速比双对数散点图">';
+
+    if (yParity < B) {
+      svg += '<rect x="' + L + '" y="' + yParity.toFixed(1) + '" width="' + (R - L) + '" height="' +
+        (B - yParity).toFixed(1) + '" fill="#ff9f68" fill-opacity="0.035"/>';
+    }
+
+    svg += '<text x="16" y="20" style="font-weight:600;fill:#b9cde5">加速比</text>';
+
+    for (const v of xTicks) {
+      const px = X(v).toFixed(1);
+      svg += '<path stroke="#162b45" stroke-width="1" d="M' + px + ' ' + T + 'V' + B + '"/>' +
+        '<text x="' + px + '" y="' + (B + 23) + '" text-anchor="middle">' + formatTickX(v) + '</text>';
+    }
+
+    for (const v of yTicks) {
+      const py = Y(v).toFixed(1);
+      const isOne = v === 1;
+      svg += '<path stroke="' + (isOne ? '#6e89a8' : '#162b45') + '" ' +
+        (isOne ? 'stroke-width="1.3" stroke-dasharray="6 5"' : 'stroke-width="1"') +
+        ' d="M' + L + ' ' + py + 'H' + R + '"/>' +
+        '<text x="' + (L - 11) + '" y="' + (Number(py) + 4.5).toFixed(1) + '" text-anchor="end" ' +
+        (isOne ? 'style="fill:#b9cde5;font-weight:600"' : '') + '>' + formatTickY(v) + '</text>';
+    }
+
+    svg += '<text x="' + R + '" y="448" text-anchor="end" style="fill:#9ab2ce">基线内核耗时 (μs) · 对数刻度</text>';
+
+    const coords = operators.map((q) => {
+      const qr = rowOf(q);
+      return [X(qr.base_us), Y(ratioOf(qr))];
+    });
+
+    const visIndices = operators
+      .map((_, i) => i)
+      .filter((i) => visible(operators[i]))
+      .sort((a, b) => coords[a][0] - coords[b][0]);
+
+    // Active crosshair & representative-shape ghost trail
+    if (visible(op)) {
+      const [cx, cy] = coords[current];
+      const activeStroke = slow ? WARN : col;
+      svg += '<g pointer-events="none">' +
+        '<path stroke="' + activeStroke + '" stroke-opacity="0.52" stroke-dasharray="3 4" fill="none" ' +
+        'd="M' + L + ' ' + cy.toFixed(1) + 'H' + cx.toFixed(1) + 'V' + B + '"/>';
+      if (op.choice !== defIdx) {
+        const repRow = op.rows[defIdx];
+        const rx = X(repRow.base_us);
+        const ry = Y(ratioOf(repRow));
+        svg += '<line x1="' + rx.toFixed(1) + '" y1="' + ry.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + cy.toFixed(1) + '" ' +
+          'stroke="' + col + '" stroke-opacity="0.45" stroke-dasharray="2 3"/>' +
+          '<circle cx="' + rx.toFixed(1) + '" cy="' + ry.toFixed(1) + '" r="6.5" fill="none" ' +
+          'stroke="' + col + '" stroke-opacity="0.65" stroke-dasharray="2.5 2"/>';
+      }
+      svg += '</g>';
+    }
+
+    const placements = placeLabels(visIndices, coords, L, R, T, B, yParity);
+
+    for (const i of visIndices) {
+      const q = operators[i];
+      const qr = rowOf(q);
+      const qRatio = ratioOf(qr);
+      const qSlow = qRatio < 1;
+      const [x, y] = coords[i];
+      const qCol = accentOf(q);
+      const sel = i === current;
+      const place = placements.get(i);
+      const { dir, ax, ay } = place;
+
+      const dist = Math.hypot(ax - x, ay - y);
+      const ux = dist > 0 ? (ax - x) / dist : dir;
+      const uy = dist > 0 ? (ay - y) / dist : 0;
+      const lx0 = x + ux * 8.5;
+      const ly0 = y + uy * 8.5;
+      const lx1 = ax - dir * 3;
+
+      svg += '<g class="pt' + (sel ? ' chosen' : '') + '" role="button" tabindex="0" ' +
+        'data-pt-idx="' + i + '" data-pt-api="' + esc(q.api) + '" ' +
+        'aria-pressed="' + (sel ? 'true' : 'false') + '" ' +
+        'aria-label="' + esc(q.title + '，输入 ' + qr.shape + '，加速比 ' + qRatio.toFixed(2) + ' 倍') + '" ' +
+        'style="--accent:' + (qSlow ? WARN : qCol) + '">' +
+        '<title>' + esc(q.title + ' · ' + qr.shape + ' · ' + qr.base_us.toFixed(2) + ' → ' + qr.xpu_us.toFixed(2) + ' μs (' + qRatio.toFixed(2) + '×)') + '</title>' +
+        '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="19" fill="transparent"/>';
+
+      if (dist > 17) {
+        svg += '<path stroke="' + qCol + '" stroke-opacity="' + (sel ? '0.78' : '0.44') + '" fill="none" ' +
+          'd="M' + lx0.toFixed(1) + ' ' + ly0.toFixed(1) + 'L' + lx1.toFixed(1) + ' ' + ay.toFixed(1) + '"/>';
+      }
+
+      svg += '<circle class="pt-halo' + (sel ? ' pulse-ring' : '') + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" ' +
+        'r="' + (sel ? '14' : '12') + '" fill="' + (qSlow ? WARN : qCol) + '" fill-opacity="' + (sel ? '0.2' : '0.13') + '"' +
+        (sel ? ' stroke="' + (qSlow ? WARN : qCol) + '" stroke-width="2"' : '') + '/>';
+
+      if (qSlow) {
+        svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="9" fill="none" stroke="' + WARN + '" stroke-width="1.4"/>';
+      }
+
+      if (isComposed(q)) {
+        svg += '<path class="pt-shape" fill="' + qCol + '" d="M' + x.toFixed(1) + ' ' + (y - 7).toFixed(1) +
+          'l7 7 -7 7 -7 -7Z"/>';
+      } else {
+        svg += '<circle class="pt-shape" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="6" fill="' + qCol + '"/>';
+      }
+
+      svg += '<text class="pt-label" text-anchor="' + (dir === 1 ? 'start' : 'end') + '" ' +
+        'x="' + ax.toFixed(1) + '" y="' + (ay + 4.8).toFixed(1) + '">' + esc(q.title) + '</text></g>';
+    }
+
+    $('plot').innerHTML = svg + '</svg>';
+
+    $('tiles').innerHTML = operators.map((q, i) => {
+      if (!visible(q)) return '';
+      const qr = rowOf(q);
+      const qRatio = ratioOf(qr);
+      const qSlow = qRatio < 1;
+      const qCol = accentOf(q);
+      const isRep = qr.shape === q.shape;
+      return '<button type="button" class="tile" data-tile-idx="' + i + '" data-tile-api="' + esc(q.api) + '" ' +
+        'aria-pressed="' + (i === current ? 'true' : 'false') + '" ' +
+        'style="--accent:' + (qSlow ? WARN : qCol) + '">' +
+        '<div class="tile-top">' +
+        '<span class="tile-title">' + esc(q.title) + '</span>' +
+        '<span class="tile-dot" style="color:' + qCol + '">' + (isComposed(q) ? '◆' : '●') + '</span>' +
+        '</div>' +
+        '<div class="tile-shape">' + esc(q.dtype + ' · ' + qr.shape + (isRep ? '' : ' •')) + '</div>' +
+        '<div class="tile-bottom">' +
+        '<b class="tile-gain' + (qSlow ? ' slow' : '') + '">' + qRatio.toFixed(2) + '×</b>' +
+        '<span class="tile-us">' + qr.base_us.toFixed(2) + ' → ' + qr.xpu_us.toFixed(2) + ' μs</span>' +
+        '</div></button>';
+    }).join('');
+
+    restoreFocusToken(focusToken);
+  }
+
+  // Event delegation for filter bar, SVG points, shape chips, and tiles
+  $('filter').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-filter-idx]');
+    if (!btn) return;
+    group = Number(btn.dataset.filterIdx);
+    if (!visible(operators[current])) {
+      const next = operators.findIndex(visible);
+      if (next !== -1) {
+        current = next;
+        shapeFilterText = '';
+        $('shapeQuery').value = '';
+        syncUrlHash(operators[current].api);
+      }
+    }
+    draw();
+  });
+
+  $('plot').addEventListener('click', (e) => {
+    const pt = e.target.closest('[data-pt-idx]');
+    if (!pt) return;
+    choose(Number(pt.dataset.ptIdx), { scrollMobile: true });
+  });
+
+  $('plot').addEventListener('keydown', (e) => {
+    const pt = e.target.closest('[data-pt-idx]');
+    if (!pt) return;
+    const idx = Number(pt.dataset.ptIdx);
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      choose(idx);
+      return;
+    }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const nodes = [...$('plot').querySelectorAll('[data-pt-idx]')];
+      const pos = nodes.indexOf(pt);
+      if (pos === -1 || !nodes.length) return;
+      const delta = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
+      const nextNode = nodes[(pos + delta + nodes.length) % nodes.length];
+      nextNode.focus({ preventScroll: true });
+      choose(Number(nextNode.dataset.ptIdx));
+    }
+  });
+
+  $('tiles').addEventListener('click', (e) => {
+    const tile = e.target.closest('[data-tile-idx]');
+    if (!tile) return;
+    choose(Number(tile.dataset.tileIdx), { scrollMobile: true });
+  });
+
+  $('shapes').addEventListener('change', (e) => {
+    if (!operators.length) return;
+    operators[current].choice = Number(e.target.value);
+    draw();
+  });
+
+  $('prevShape').addEventListener('click', () => {
+    if (!operators.length) return;
+    const op = operators[current];
+    if (op.rows.length <= 1) return;
+    op.choice = (op.choice - 1 + op.rows.length) % op.rows.length;
+    draw();
+  });
+
+  $('nextShape').addEventListener('click', () => {
+    if (!operators.length) return;
+    const op = operators[current];
+    if (op.rows.length <= 1) return;
+    op.choice = (op.choice + 1) % op.rows.length;
+    draw();
+  });
+
+  $('shapeQuery').addEventListener('input', (e) => {
+    shapeFilterText = e.target.value;
+    if (operators.length) renderShapeChips(operators[current]);
+  });
+
+  $('shapeList').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-shape-idx]');
+    if (!chip || !operators.length) return;
+    operators[current].choice = Number(chip.dataset.shapeIdx);
+    draw();
+  });
+
+  $('reset').addEventListener('click', resetAll);
+
+  function applyHashSelection() {
+    if (!operators.length) return;
+    const targetApi = location.hash.slice(1).trim();
+    if (!targetApi) return;
+    const idx = operators.findIndex((q) => q.api === targetApi);
+    if (idx === -1) return;
+    if (!visible(operators[idx])) group = 0;
+    choose(idx, { updateHash: false });
+  }
+
+  window.addEventListener('hashchange', applyHashSelection);
+
+  async function init() {
+    try {
+      const resp = await fetch('./benchmarks.json');
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const payload = await resp.json();
+      const rawList = Array.isArray(payload) ? payload : payload.operators;
+      if (!Array.isArray(rawList) || !rawList.length) {
+        throw new Error('benchmarks.json 中无可用对照记录');
+      }
+
+      if (payload.repo) {
+        repoUrl = String(payload.repo).replace(/\/+$/, '');
+        $('brandLink').href = repoUrl;
+        $('repoLink').href = repoUrl;
+        $('docsLink').href = repoUrl + '/blob/main/docs/operators/README.md';
+        $('matrixLink').href = repoUrl + '/blob/main/docs/performance/kernel-matrix.md';
+        $('footerMatrixLink').href = repoUrl + '/blob/main/docs/performance/kernel-matrix.md';
+        $('footerBenchLink').href = repoUrl + '/blob/main/docs/benchmarking.md';
+      }
+
+      operators = rawList.map((item) => {
+        const rows = (item.rows || [])
+          .map((r) => Array.isArray(r)
+            ? { shape: String(r[0]), base_us: Number(r[1]), xpu_us: Number(r[2]) }
+            : { shape: String(r.shape), base_us: Number(r.base_us), xpu_us: Number(r.xpu_us) })
+          .filter((r) => Number.isFinite(r.base_us) && r.base_us > 0 && Number.isFinite(r.xpu_us) && r.xpu_us > 0);
+        const op = {
+          api: String(item.api),
+          title: String(item.title || item.api),
+          summary: String(item.summary || ''),
+          dtype: String(item.dtype || 'BF16'),
+          baseline: String(item.baseline || 'CANN'),
+          shape: String(item.shape || (rows[0] ? rows[0].shape : '')),
+          featured: Boolean(item.featured),
+          task_counts: Array.isArray(item.task_counts) ? item.task_counts : null,
+          rows,
+          choice: 0,
+        };
+        op.choice = repIndex(op);
+        return op;
+      }).filter((op) => op.rows.length > 0);
+
+      const totalCases = operators.reduce((sum, op) => sum + op.rows.length, 0);
+      const device = payload.device || 'Ascend 950DT';
+      $('meta').textContent = device + ' · msprof · ' + operators.length + ' 个算子 · ' + totalCases + ' 组输入';
+
+      axisBounds = computeAxisBounds(operators);
+      current = defaultOperatorIndex(operators);
+
+      const hashApi = location.hash.slice(1).trim();
+      const hashIdx = hashApi ? operators.findIndex((q) => q.api === hashApi) : -1;
+      if (hashIdx !== -1) {
+        current = hashIdx;
+      }
+
+      draw();
+    } catch (err) {
+      $('meta').textContent = '数据加载失败';
+      $('plot').innerHTML =
+        '<div class="status-msg">无法读取同目录下的 <code>benchmarks.json</code>（' + esc(err.message || err) +
+        '）。<br>请通过 GitHub Pages 或在仓库 <code>docs/</code> 目录启动本地 HTTP 服务访问。</div>';
+    }
+  }
+
+  let lastWidth = 0;
+  new ResizeObserver(([entry]) => {
+    if (lastWidth === entry.contentRect.width) return;
+    lastWidth = entry.contentRect.width;
+    if (operators.length && axisBounds) draw();
+  }).observe($('plot'));
+  init();
+})();
+</script>
+</body>
+</html>

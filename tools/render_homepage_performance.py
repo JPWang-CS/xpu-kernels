@@ -1,8 +1,46 @@
 """Update the README performance block from verified public device records."""
-from pathlib import Path
 import argparse
-from homepage_catalog import catalog, render_catalog
-from render_native_comparisons import BEGIN, END, homepage, kernel_matrix
+import json
+from pathlib import Path
+from homepage_catalog import catalog, input_dtype, render_catalog
+from render_native_comparisons import BEGIN, END, PAGES_URL, REPO_URL, homepage, kernel_matrix
+
+
+def benchmarks_json(entries):
+    operators = []
+    for item in entries:
+        if "result" not in item:
+            continue
+        rows = [
+            {"shape": dims, "base_us": base, "xpu_us": us}
+            for dims, base, us in item.get("matrix", [])
+            if base is not None and base > 0 and us is not None and us > 0
+        ]
+        if not rows:
+            continue
+        if not any(row["shape"] == item["workload"] for row in rows):
+            raise ValueError(f"{item['api']}: representative shape missing from matrix rows")
+        record = {
+            "api": item["api"],
+            "title": item.get("title", item["api"]),
+            "summary": item["summary"],
+            "dtype": input_dtype(item),
+            "baseline": item.get("baseline_label", "CANN"),
+            "shape": item["workload"],
+            "featured": bool(item.get("featured")),
+            "rows": rows,
+        }
+        if "task_counts" in item:
+            record["task_counts"] = list(item["task_counts"])
+        operators.append(record)
+    payload = {
+        "device": "Ascend 950DT",
+        "method": "msprof Task Duration(us)",
+        "repo": REPO_URL,
+        "pages": PAGES_URL,
+        "operators": operators,
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 
 
 def main():
@@ -24,6 +62,9 @@ def main():
     updates = [(path, original, updated), (index, index.read_text(encoding="utf-8"), contents)]
     matrix = path.parent / "docs/performance/kernel-matrix.md"
     updates.append((matrix, matrix.read_text(encoding="utf8") if matrix.exists() else None, kernel_matrix(entries)))
+    benchmarks = path.parent / "docs/benchmarks.json"
+    updates.append((benchmarks, benchmarks.read_text(encoding="utf-8") if benchmarks.exists() else None,
+                    benchmarks_json(entries)))
     for item in entries:
         if "absolute_us" not in item and not item.get("comparison"):
             continue
