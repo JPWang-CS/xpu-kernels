@@ -26,6 +26,11 @@ class HomepageGenerationTests(unittest.TestCase):
             self.assertEqual(block.count(f"/{api}/optimization.md"), int(measured))
             self.assertIn(f"[`{api}`]", index)
             if measured:
+                row = next(line for line in block.splitlines() if f"/{api}/README.md" in line)
+                dtype = entry.get("scope") or {"bfloat16": "BF16", "float16": "FP16", "float32": "FP32"}.get(
+                    entry["dtype"], entry["dtype"])
+                shape = "×".join(map(str, entry["shape"]))
+                self.assertTrue(row.split("|")[2].strip().startswith(f"{dtype} · {shape}"))
                 self.assertIn(entry["source"], matrix)
                 for dims, base, value in entry["matrix"]:
                     if base:

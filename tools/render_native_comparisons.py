@@ -78,7 +78,7 @@ def homepage(snapshot=None):
         sections.append("![RMSNorm 和 mHC Post Backward 与 CANN 原生内核对照](docs/assets/benchmark-featured.png)")
     sections.append('<a id="operators"></a>')
     sections.append("### 算子一览")
-    sections.append("点击算子名查看接口，点击倍数查看优化方法。除分组量化使用 MXFP8 外，表中主输入均为 BF16。")
+    sections.append("点击算子名查看接口，点击倍数查看优化方法。")
     if measured:
         sections.append(overview(measured, [e["api"] for e in measured]))
     if total:

@@ -43,6 +43,11 @@ MATCH = ("inputs", "operator", "shape", "device", "hardware", "dtype", "measurem
          "numerical_contract", "execution_mode", "batches", "iterations_per_batch", "h_res")
 
 
+def input_dtype(entry):
+    dtype = entry.get("dtype", "")
+    return entry.get("scope") or {"bfloat16": "BF16", "float16": "FP16", "float32": "FP32"}.get(dtype, dtype)
+
+
 def select_best(entry, records):
     """Pool all repeats for each accepted implementation at one fixed workload."""
     api = entry["api"]
@@ -102,7 +107,7 @@ def select_best(entry, records):
     times = {name: median(v for batch in rounds for v in batch) for name, rounds in groups.items()}
     best = min(names, key=times.get)  # Preserve slowdowns against the reference.
     device = hardware.replace("Ascend950DT_9582", "950DT")
-    dtype = {"bfloat16": "BF16", "float16": "FP16"}.get(entry["dtype"], entry["dtype"])
+    dtype = input_dtype(entry)
     return {"winner": best, "timing": f"{device} · {dtype} · {METHODS[method]}",
             "latency_us": [times[baseline], times[best]]}
 
@@ -290,6 +295,8 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
             title = entry.get("title", api)
             if api == "grouped_matmul_activation_quant":
                 shape_str = entry.get("workload", shape_str)
+            if dtype := input_dtype(entry):
+                shape_str = f"{dtype} · {shape_str}"
             link = f"[{title}]({doc}/README.md)"
             if "result" in entry:
                 label = entry.get("baseline_label", "CANN")
