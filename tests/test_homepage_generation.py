@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from homepage_catalog import catalog, fixed_case_latency, render_catalog, select_best
 from render_native_comparisons import BEGIN, END, homepage
-from render_homepage_charts import featured_chart
+from render_homepage_charts import featured_chart, speedup_map
 
 
 class HomepageGenerationTests(unittest.TestCase):
@@ -50,6 +50,18 @@ class HomepageGenerationTests(unittest.TestCase):
         for panel in chart["cases"] if chart else []:
             native, winner = panel["latency_us"]
             self.assertIn(f"{native:.2f} → {winner:.2f}", block)
+
+    def test_speedup_map_uses_representative_pairs(self):
+        entries, _ = catalog()
+        points = speedup_map(entries)
+        self.assertIn("benchmark-speedups.gif", homepage())
+        self.assertEqual([p["base_us"] for p in points], sorted(p["base_us"] for p in points))
+        self.assertCountEqual([p["api"] for p in points], [e["api"] for e in entries if "result" in e])
+        for point in points:
+            entry = next(e for e in entries if e["api"] == point["api"])
+            self.assertEqual([point["base_us"], point["xpu_us"]], list(entry["result"]["latency_us"]))
+            self.assertEqual(point["baseline"], entry.get("baseline_label", "CANN"))
+        self.assertEqual(speedup_map([{"absolute_us": 2.5}]), [])
 
     def test_homepage_groups_and_launch_counts(self):
         import json
@@ -133,7 +145,7 @@ class HomepageGenerationTests(unittest.TestCase):
         pending = dict(api="future", summary="future", shape=[1], status="pending")
         page = homepage(([pending, *rows], ["future", *[row["api"] for row in rows]]))
         self.assertNotIn("future", page)
-        visible, more = page.split("<details>")
+        visible, more = page.split("<details>\n<summary>展开其余 5 个算子</summary>")
         self.assertIn("/op14/optimization.md", visible)
         self.assertEqual(visible.count("/optimization.md"), 10)
         self.assertEqual(more.split("</details>")[0].count("/optimization.md"), 5)

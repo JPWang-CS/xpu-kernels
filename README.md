@@ -24,7 +24,14 @@
 
 </div>
 
+![Ascend 950DT 典型输入的基线耗时与加速比，按基线耗时从低到高轮播](docs/assets/benchmark-speedups.gif)
+
+<details>
+<summary>查看 RMSNorm 与 mHC Post Backward 耗时对比</summary>
+
 ![Ascend 950DT · RMSNorm 和 mHC Post Backward 与 CANN 原生内核对照](docs/assets/benchmark-featured.png)
+
+</details>
 
 <a id="operators"></a>
 

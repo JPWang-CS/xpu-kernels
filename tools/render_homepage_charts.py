@@ -132,9 +132,121 @@ def chart_data():
         charts.append(featured)
     sources = ["mhc-post-backward-msprof.jsonl", "mhc-post-backward-gpu-ncu.jsonl",
                "rms_norm-msprof.jsonl", "moe-fixed-capacity-historical.jsonl"]
-    sources.extend(e["source"] for e in entries if e.get("featured"))
-    return {"schema_version": 5, "style": STYLE,
+    sources.extend(e["source"] for e in entries if "result" in e)
+    return {"schema_version": 6, "style": STYLE, "speedups": speedup_map(entries),
             "sources": ["results/benchmarks/" + name for name in dict.fromkeys(sources)], "charts": charts}
+
+
+def speedup_map(entries):
+    from homepage_catalog import input_dtype
+    points = []
+    for entry in entries:
+        if "result" not in entry:
+            continue
+        base, xpu = entry["result"]["latency_us"]
+        shape = entry.get("workload") or "×".join(map(str, entry["shape"]))
+        points.append(dict(api=entry["api"], title=entry["title"], shape=shape,
+                           dtype=input_dtype(entry), baseline=entry.get("baseline_label", "CANN"),
+                           base_us=base, xpu_us=xpu, source=entry["source"]))
+    return sorted(points, key=lambda p: p["base_us"])
+
+
+def plot_speedups(plt, points):
+    """Keep the measured coordinates fixed while the inspector cycles through cases."""
+    from PIL import Image
+    from matplotlib.ticker import NullLocator
+    from matplotlib.patches import Rectangle
+    import numpy as np
+
+    bg, white, muted = "#081528", "#EFF6FF", "#A6BBD4"
+    cyan, purple = "#42E7DD", "#B699FF"
+    fig = plt.figure(figsize=(14, 6.5), dpi=100, facecolor=bg)
+    ax = fig.add_axes([.068, .238, .886, .606], facecolor=bg)
+    ax.set(xscale="log", yscale="log")
+    ax.set_xlim(min(14, points[0]["base_us"] * .7), max(8500, points[-1]["base_us"] * 1.6))
+    ratios = [p["base_us"] / p["xpu_us"] for p in points]
+    ax.set_ylim(min(.77, min(ratios) * .78), max(21, max(ratios) * 1.4))
+    ax.set_xticks([20, 50, 100, 200, 500, 1000, 2000, 5000],
+                  ["20", "50", "100", "200", "500", "1,000", "2,000", "5,000"])
+    ax.set_yticks([1, 2, 4, 8, 16], ["1×", "2×", "4×", "8×", "16×"])
+    ax.xaxis.set_minor_locator(NullLocator())
+    ax.yaxis.set_minor_locator(NullLocator())
+    ax.tick_params(colors=muted, labelsize=13, length=0, pad=11)
+    ax.spines[:].set_visible(False)
+    ax.grid(color="#1C324A", linewidth=.85)
+    ax.axhline(1, color="#7793B0", ls=(0, (5, 5)), lw=1.2)
+    fig.text(.036, .925, "算子加速比", fontsize=23, color=white, weight="bold", va="center")
+    fig.text(.185, .924, "Ascend 950DT   /   msprof", fontsize=15, color=muted, va="center")
+    for x, color, marker, name in ((.67, cyan, "o", "CANN 原生算子"), (.84, purple, "D", "单算子拼接")):
+        fig.add_artist(plt.Line2D([x], [.924], transform=fig.transFigure, marker=marker,
+                                 ms=10, color=color, ls="none"))
+        fig.text(x+.015, .924, name, va="center", fontsize=14, color=white)
+    fig.text(.96, .164, "基线耗时 (μs)   /   双对数刻度", ha="right", color=muted, fontsize=12)
+    fig.add_artist(Rectangle((0, 0), 1, .132, transform=fig.transFigure, color="#10243C"))
+    shifts = {"engram_mhc": (-15, 0), "engram_mhc_backward": (-15, 6),
+              "gemm_syrk": (-14, -17), "muon_gram_ns": (-15, 12),
+              "grouped_matmul_activation_quant": (14, 9)}
+    labels = []
+    for p, ratio in zip(points, ratios):
+        x = p["base_us"]
+        color, marker = (purple, "D") if p["baseline"] == "单算子拼接" else (cyan, "o")
+        ax.scatter(x, ratio, s=340, c=color, alpha=.13, linewidth=0, zorder=3)
+        ax.scatter(x, ratio, marker=marker, s=85, c=color, linewidth=0, zorder=4)
+        dx, dy = shifts.get(p["api"], (15, 0))
+        labels.append(ax.annotate(p["title"], (x, ratio), xytext=(dx, dy), textcoords="offset points",
+                    animated=True, fontsize=13.5, va="center", ha="right" if dx < 0 else "left"))
+    ring, = ax.plot([], [], "o", mfc="none", mew=1.5, zorder=5)
+    guide, = ax.plot([], [], lw=1, ls=(0, (3, 4)), alpha=.45)
+    progress = Rectangle((0, 0), 0, .005, transform=fig.transFigure)
+
+    def field(x, size, **kw):
+        return fig.text(x, .065, "", size=size, va="center", color=white, **kw)
+    number = field(.034, 13)
+    title = field(.109, 16, weight="bold")
+    shape = field(.405, 13)
+    times = field(.865, 15, ha="right")
+    gain = field(.966, 20, ha="right", weight="bold")
+    fig.canvas.draw()
+    canvas = fig.canvas.copy_from_bbox(fig.bbox)
+    frames, delays = [], []
+    for i, (p, ratio) in enumerate(zip(points, ratios)):
+        color = purple if p["baseline"] == "单算子拼接" else cyan
+        ring.set_data([p["base_us"]], [ratio])
+        ring.set_color(color)
+        guide.set_data([ax.get_xlim()[0], p["base_us"], p["base_us"]],
+                       [ratio, ratio, ax.get_ylim()[0]])
+        guide.set_color(color)
+        progress.set_width((i + 1) / len(points))
+        progress.set_facecolor(color)
+        for j, label in enumerate(labels):
+            label.set_color(color if i == j else "#CDDBEC")
+            label.set_weight("bold" if i == j else "normal")
+        number.set_text(f"{i+1:02d} / {len(points):02d}")
+        number.set_color(color)
+        title.set_text(p["title"])
+        shape.set_text(f"{p['dtype']}  ·  {p['shape']}")
+        shape.set_color(muted)
+        times.set_text(f"{p['base_us']:.2f} → {p['xpu_us']:.2f} μs")
+        gain.set_text(f"{ratio:.2f}×")
+        gain.set_color(color)
+        for left, right in zip((number, title, shape, times), (title, shape, times, gain)):
+            if left.get_window_extent().x1 >= right.get_window_extent().x0:
+                raise ValueError(f"speedup footer overlap: {p['api']}")
+        for size, alpha, delay in [(17, .95, 100), (21, .78, 100), (25, .45, 100), (21, .78, 100), (18, 1, 2000)]:
+            fig.canvas.restore_region(canvas)
+            ring.set_markersize(size)
+            ring.set_alpha(alpha)
+            for artist in (guide, ring, *labels, number, title, shape, times, gain, progress):
+                fig.draw_artist(artist)
+            frame = Image.fromarray(np.asarray(fig.canvas.buffer_rgba())).convert("RGB")
+            if not frames:
+                palette = frame.quantize(256)
+            frames.append(frame.quantize(palette=palette, dither=Image.Dither.NONE))
+            delays.append(delay)
+    frames[0].save(ASSETS / "benchmark-speedups.gif", save_all=True, append_images=frames[1:],
+                   optimize=False, loop=0, duration=delays, disposal=1,
+                   comment=json.dumps(points, sort_keys=True).encode())
+    plt.close(fig)
 
 
 def plot_featured(plt, chart, style):
@@ -186,6 +298,8 @@ def plot(data, font_path=None):
     style = data["style"]
     plt.rcParams.update({"font.family": [family, "DejaVu Sans"], "font.size": style["label_size"],
                          "axes.unicode_minus": False})
+    if data["speedups"]:
+        plot_speedups(plt, data["speedups"])
     for chart in data["charts"]:
         if chart["id"] == "featured":
             plot_featured(plt, chart, style)
@@ -256,6 +370,12 @@ def main():
         if json.loads(MANIFEST.read_text(encoding="utf-8")) != data:
             raise SystemExit("chart data no longer matches measurements")
         from PIL import Image
+        if data["speedups"]:
+            with Image.open(ASSETS / "benchmark-speedups.gif") as gif:
+                if (gif.format != "GIF" or gif.info.get("loop") != 0
+                        or json.loads(gif.info.get("comment", b"null")) != data["speedups"]
+                        or gif.n_frames != 5 * len(data["speedups"])):
+                    raise SystemExit("speedup animation does not match measured inputs")
         for chart in data["charts"]:
             with Image.open(ASSETS / f"benchmark-{chart['id']}.png") as saved:
                 if saved.format != "PNG" or json.loads(saved.info.get("BenchmarkData", "null")) != {"style": STYLE, "chart": chart}:

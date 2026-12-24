@@ -79,8 +79,11 @@ def homepage(snapshot=None):
         sections.append('<div align="center">\n\n'
                         f'**{len(measured)} 个算子**　 ·　**{total} 组 Ascend 950DT 实测**　 ·　'
                         f'**{gpu} 组 NVIDIA L20X 实测**\n\n</div>')
+    if any("result" in e for e in measured):
+        sections.append("![Ascend 950DT 典型输入的基线耗时与加速比，按基线耗时从低到高轮播](docs/assets/benchmark-speedups.gif)")
     if any(e.get("featured") for e in measured):
-        sections.append("![Ascend 950DT · RMSNorm 和 mHC Post Backward 与 CANN 原生内核对照](docs/assets/benchmark-featured.png)")
+        sections.append("<details>\n<summary>查看 RMSNorm 与 mHC Post Backward 耗时对比</summary>\n\n"
+                        "![Ascend 950DT · RMSNorm 和 mHC Post Backward 与 CANN 原生内核对照](docs/assets/benchmark-featured.png)\n\n</details>")
     sections.extend(['<a id="operators"></a>', "## ⚡ Ascend 950DT 性能实测"])
     if measured:
         sections.append(overview(measured, [e["api"] for e in measured]))

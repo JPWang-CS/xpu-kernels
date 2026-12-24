@@ -1,5 +1,5 @@
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "style": {
     "columns": 2,
     "width_inches": 14,
@@ -23,11 +23,121 @@
       "gpu": "#2563EB"
     }
   },
+  "speedups": [
+    {
+      "api": "fused_send_slots",
+      "title": "Send Slots",
+      "shape": "256×2560",
+      "dtype": "BF16",
+      "baseline": "单算子拼接",
+      "base_us": 22.519,
+      "xpu_us": 3.457,
+      "source": "fused_send_slots-paired.jsonl"
+    },
+    {
+      "api": "fused_owner_combine",
+      "title": "Owner Combine",
+      "shape": "2×16×8×2560",
+      "dtype": "BF16",
+      "baseline": "单算子拼接",
+      "base_us": 32.5865,
+      "xpu_us": 3.5395,
+      "source": "fused_owner_combine-paired.jsonl"
+    },
+    {
+      "api": "fused_quant_payload",
+      "title": "Quant Payload",
+      "shape": "16×2560",
+      "dtype": "BF16",
+      "baseline": "单算子拼接",
+      "base_us": 53.192499999999995,
+      "xpu_us": 3.697,
+      "source": "fused_quant_payload-paired.jsonl"
+    },
+    {
+      "api": "rms_norm",
+      "title": "RMSNorm",
+      "shape": "2048×20480",
+      "dtype": "BF16",
+      "baseline": "CANN",
+      "base_us": 82.8875,
+      "xpu_us": 51.2725,
+      "source": "rms_norm-msprof.jsonl"
+    },
+    {
+      "api": "grouped_matmul_activation_quant",
+      "title": "Grouped MM + GeLU + MXFP8",
+      "shape": "4096×3584 · N=3584 · E=2",
+      "dtype": "MXFP8",
+      "baseline": "CANN",
+      "base_us": 146.037,
+      "xpu_us": 140.4915,
+      "source": "grouped_matmul_activation_quant-model.jsonl"
+    },
+    {
+      "api": "mhc_post_backward",
+      "title": "mHC Post Backward",
+      "shape": "2048×4×6144",
+      "dtype": "BF16",
+      "baseline": "CANN",
+      "base_us": 295.689,
+      "xpu_us": 89.442,
+      "source": "mhc-post-backward-msprof.jsonl"
+    },
+    {
+      "api": "muon_gram_ns",
+      "title": "Muon Gram-NS",
+      "shape": "2304×7168",
+      "dtype": "BF16",
+      "baseline": "单算子拼接",
+      "base_us": 2814.3599999999997,
+      "xpu_us": 1415.3654999999999,
+      "source": "muon_gram_ns-model.jsonl"
+    },
+    {
+      "api": "engram_mhc_backward",
+      "title": "Engram mHC Backward",
+      "shape": "1024×4×3584 · K=3840",
+      "dtype": "BF16",
+      "baseline": "单算子拼接",
+      "base_us": 2965.111,
+      "xpu_us": 653.4404999999999,
+      "source": "engram_mhc_backward-model.jsonl"
+    },
+    {
+      "api": "gemm_syrk",
+      "title": "GEMM SYRK",
+      "shape": "5×4608×7168",
+      "dtype": "BF16",
+      "baseline": "CANN 矩阵乘",
+      "base_us": 3556.112,
+      "xpu_us": 1918.3025,
+      "source": "gemm_syrk-model.jsonl"
+    },
+    {
+      "api": "engram_mhc",
+      "title": "Engram mHC",
+      "shape": "4096×4×3584 · K=3840",
+      "dtype": "BF16",
+      "baseline": "单算子拼接",
+      "base_us": 4823.0585,
+      "xpu_us": 1514.9995,
+      "source": "engram_mhc-paired.jsonl"
+    }
+  ],
   "sources": [
     "results/benchmarks/mhc-post-backward-msprof.jsonl",
     "results/benchmarks/mhc-post-backward-gpu-ncu.jsonl",
     "results/benchmarks/rms_norm-msprof.jsonl",
-    "results/benchmarks/moe-fixed-capacity-historical.jsonl"
+    "results/benchmarks/moe-fixed-capacity-historical.jsonl",
+    "results/benchmarks/gemm_syrk-model.jsonl",
+    "results/benchmarks/grouped_matmul_activation_quant-model.jsonl",
+    "results/benchmarks/fused_quant_payload-paired.jsonl",
+    "results/benchmarks/fused_send_slots-paired.jsonl",
+    "results/benchmarks/fused_owner_combine-paired.jsonl",
+    "results/benchmarks/muon_gram_ns-model.jsonl",
+    "results/benchmarks/engram_mhc-paired.jsonl",
+    "results/benchmarks/engram_mhc_backward-model.jsonl"
   ],
   "charts": [
     {
