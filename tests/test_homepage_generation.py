@@ -1,23 +1,108 @@
-"""Regress the generated README losing a newly published performance section."""
+"""Regression tests for the generated operator catalog and featured measurements."""
 from pathlib import Path
 import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+from homepage_catalog import catalog, render_catalog, select_best
 from render_native_comparisons import BEGIN, END, homepage
+from render_homepage_charts import featured_chart
 
 
 class HomepageGenerationTests(unittest.TestCase):
-    def test_generated_performance_preserves_all_three_groups(self):
-        generated = homepage()
-        for title in ("### RMSNorm", "### mHC Post Backward", "### MoE · 固定容量路径"):
-            self.assertIn(title, generated)
-        self.assertIn("docs/assets/benchmark-moe.png", generated)
-        self.assertIn("整网设备执行区间", generated)
-        self.assertIn("TP2/DP1/EP2、MTP3", generated)
-
-    def test_readme_uses_the_generated_performance_block(self):
+    def test_generated_documents(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")
         block = text.split(BEGIN, 1)[1].split(END, 1)[0].strip()
         self.assertEqual(block, homepage())
+        entries, exports = catalog()
+        index = (ROOT / "docs/operators/README.md").read_text(encoding="utf-8")
+        self.assertIn(render_catalog(entries, exports, prefix=""), index)
+        for entry in entries:
+            api = entry["api"]
+            self.assertEqual(text.count(f"[`{api}`]"), int("result" in entry))
+            self.assertIn(f"[`{api}`]", index)
+        self.assertNotIn("benchmark-moe.png", block)
+        self.assertNotIn("待设备验证", text)
+        self.assertNotIn("#moe", text)
+        chart = featured_chart(entries)
+        self.assertEqual("benchmark-featured.png" in block, bool(chart))
+        for panel in chart["cases"] if chart else []:
+            native, winner = panel["latency_us"]
+            self.assertIn(f"{native:.2f} → {winner:.2f}", block)
+
+    def test_export_and_feature_guards(self):
+        entries, exports = catalog()
+        for bad in [entries[1:], entries + entries[:1]]:
+            with self.assertRaises(ValueError):
+                render_catalog(bad, exports)
+        pending = dict(api="future", summary="example", shape=[1], status="pending", featured=True)
+        with self.assertRaises(ValueError):
+            render_catalog([pending], ["future"])
+        measured = dict(pending, result=dict(timing="Kernel", winner="fast", latency_us=[3, 2]))
+        with self.assertRaises(ValueError):
+            render_catalog([dict(measured, api=name) for name in "abc"], list("abc"))
+
+    def test_overflow_preserves_each_api_once(self):
+        rows = [dict(api=f"op{i}", shape=[1], summary="demo",
+                     result=dict(timing="Event", winner="fast", latency_us=[3, 2])) for i in range(15)]
+        rows[-1].update(featured=True, title="demo")
+        pending = dict(api="future", summary="future", shape=[1], status="pending")
+        page = homepage(([pending, *rows], ["future", *[row["api"] for row in rows]]))
+        self.assertNotIn("future", page)
+        visible, more = page.split("<details>")
+        self.assertIn("`op14`", visible)
+        self.assertEqual(visible.count("/README.md"), 10)
+        self.assertEqual(more.split("</details>")[0].count("/README.md"), 5)
+        for row in rows:
+            self.assertEqual(page.count(f"/{row['api']}/README.md"), 1)
+
+
+class WinnerTests(unittest.TestCase):
+    def setUp(self):
+        self.entry = dict(api="demo", shape=[16], dtype="bfloat16", candidates=["a", "b"])
+        self.rows = [dict(operator="demo", shape=[16], implementation=name, hardware="test",
+                          dtype="bfloat16", correctness={"status": "PASS"}, samples_us=samples,
+                          measurement_method="msprof Task Duration(us)")
+                     for name, samples in [("native", [10, 10, 10]), ("a", [1, 8, 8]), ("b", [5, 5, 7])]]
+
+    def test_best_median_not_single_fastest_sample(self):
+        result = select_best(self.entry, self.rows)
+        self.assertEqual(result["winner"], "b")
+        self.assertEqual(result["latency_us"], [10, 5])
+        self.rows[0]["samples_us"] = [2, 2, 2]
+        self.assertEqual(select_best(self.entry, self.rows)["winner"], "native")
+
+    def test_one_api_publishes_only_the_winning_variant(self):
+        entry = dict(self.entry, title="Demo", summary="sample", featured=True,
+                     result=select_best(self.entry, self.rows))
+        page = homepage(([entry], ["demo"]))
+        self.assertEqual(page.count("[`demo`]"), 1)
+        self.assertIn("`b`", page)
+        self.assertNotIn("`a`", page)
+        panels = featured_chart([entry])["cases"]
+        self.assertEqual([panel["winner"] for panel in panels], ["b"])
+
+    def test_cannot_omit_a_faster_accepted_candidate(self):
+        with self.assertRaisesRegex(ValueError, "missing from candidates"):
+            select_best(dict(self.entry, candidates=["a"]), self.rows)
+
+    def test_ties_prefer_native_then_catalog_order(self):
+        for row in self.rows:
+            row["samples_us"] = [5, 5, 5]
+        self.assertEqual(select_best(self.entry, self.rows)["winner"], "native")
+        self.rows[0]["samples_us"] = [6, 6, 6]
+        self.assertEqual(select_best(self.entry, reversed(self.rows))["winner"], "a")
+
+    def test_reject_incompatible_or_incomplete_data(self):
+        for change in [dict(hardware="other"), dict(correctness={"status": "FAIL"}),
+                       dict(shape=[32]), dict(measurement_method="torch.npu.Event.elapsed_time"),
+                       dict(samples_us=[1]), dict(samples_us=[1, 2, float("nan")])]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                select_best(self.entry, self.rows[:2] + [dict(self.rows[2], **change)])
+
+    def test_event_repeats_are_pooled_and_converted_to_us(self):
+        rows = [dict(row, measurement_method="torch.npu.Event.elapsed_time",
+                     latency_ms_samples=[x / 1000 for x in row["samples_us"]]) for row in self.rows]
+        extra = [dict(row, latency_ms_samples=[0.006] * 3) for row in rows]
+        self.assertEqual(select_best(self.entry, rows + extra)["latency_us"], [8, 6])

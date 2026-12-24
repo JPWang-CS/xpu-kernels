@@ -67,31 +67,24 @@ def rms_records():
     return records, RMSNORM_SHAPES
 
 
-def homepage():
-    mhc_records()
-    from render_rms_norm import measurements
-    measurements()
-    return """### RMSNorm
-
-![RMSNorm — NPU 原生与优化](docs/assets/benchmark-rmsnorm.png)
-
-[RMSNorm 完整文档](docs/operators/rms_norm/README.md)
-
-### mHC Post Backward
-
-![mHC Post Backward — NPU 与 GPU](docs/assets/benchmark-mhc.png)
-
-[mHC Post Backward 完整文档](docs/operators/mhc_post_backward/README.md)
-
-<a id="moe-performance"></a>
-
-### MoE · 固定容量路径
-
-![MoE — 原部署与组合路径的历史设备区间](docs/assets/benchmark-moe.png)
-
-盘古 92B，双 Ascend 910B3，TP2/DP1/EP2、MTP3；图示每组一次的整网设备执行区间。
-
-[MoE 设计与历史测量](docs/operators/fused_owner_combine/optimization.md)"""
+def homepage(snapshot=None):
+    from homepage_catalog import catalog, overview
+    entries, _ = snapshot if snapshot is not None else catalog()
+    measured = [entry for entry in entries if "result" in entry]
+    table = overview(measured, [entry["api"] for entry in measured])
+    highlights = [e for e in measured if e.get("featured")]
+    sections = ["## 算子实测",
+                "点击算子名查看接口，点击功能查看优化设计与完整测量。"
+                "每个算子选取一个典型输入，展示相同设备、精度和计时条件下耗时中位数最低的已验证实现。",
+                table,
+                "Event 衡量整次调用，Kernel 衡量设备内核。加速比按未舍入的耗时中位数计算。"
+                "[测量方法](docs/benchmarking.md) · [完整索引](docs/operators/README.md)",
+                '<a id="benchmarks"></a>']
+    if highlights:
+        sections.extend(["## 精选性能",
+                         "![各算子典型输入下的原生与最优耗时](docs/assets/benchmark-featured.png)",
+                         " · ".join(f"[{e['title']}](docs/operators/{e['api']}/optimization.md)" for e in highlights)])
+    return "\n\n".join(sections)
 
 
 def legacy_documents():

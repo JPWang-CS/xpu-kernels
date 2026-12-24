@@ -1,6 +1,7 @@
 """Update the README performance block from verified public device records."""
 from pathlib import Path
 import argparse
+from homepage_catalog import catalog, render_catalog
 from render_native_comparisons import BEGIN, END, homepage
 
 
@@ -15,15 +16,20 @@ def main():
     start, stop = original.index(BEGIN)+len(BEGIN), original.index(END)
     if stop < start:
         raise ValueError("performance markers are reversed")
-    updated = original[:start]+"\n"+homepage()+"\n"+original[stop:]
-    if args.check:
-        if updated != original:
-            raise SystemExit("README performance is out of date")
-    elif updated != original:
-        if path.read_text(encoding="utf-8") != original:
-            raise RuntimeError("README changed during rendering")
-        path.write_text(updated, encoding="utf-8")
-    print("README performance matches the measured records")
+    entries, exports = catalog()
+    updated = original[:start] + "\n" + homepage((entries, exports)) + "\n" + original[stop:]
+    index = path.parent / "docs/operators/README.md"
+    heading = "# 算子文档\n\n点击算子名查看接口与使用方法，点击功能了解优化设计、完整测量和适用范围。\n\n"
+    contents = heading + render_catalog(entries, exports, prefix="") + "\n"
+    for target, old, new in [(path, original, updated), (index, index.read_text(encoding="utf-8"), contents)]:
+        if new == old:
+            continue
+        if args.check:
+            raise SystemExit(f"outdated catalog: {target}")
+        if target.read_text(encoding="utf-8") != old:
+            raise RuntimeError(f"file changed during rendering: {target}")
+        target.write_text(new, encoding="utf-8", newline="\n")
+    print("README performance and operator index match the measured records")
 
 
 if __name__ == "__main__":

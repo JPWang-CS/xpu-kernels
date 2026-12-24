@@ -1,0 +1,7 @@
+[
+  {"api": "rms_norm", "summary": "RMS 归一化", "shape": [2048, 20480], "title": "RMSNorm", "source": "rmsnorm-npu-cann.jsonl", "dtype": "bfloat16", "candidates": ["optimized"], "featured": true},
+  {"api": "mhc_post_backward", "summary": "mHC 四路梯度", "shape": [2048, 4, 6144], "title": "mHC Post Backward", "source": "mhc-post-backward-msprof.jsonl", "dtype": "bfloat16", "candidates": ["optimized"], "featured": true},
+  {"api": "fused_quant_payload", "summary": "量化与通信打包", "shape": [16, 2560], "scope": "NPU · BF16", "status": "待设备验证"},
+  {"api": "fused_send_slots", "summary": "专家结果槽位整理", "shape": "N×2560", "scope": "NPU · BF16", "status": "待设备验证"},
+  {"api": "fused_owner_combine", "summary": "专家输出加权合并", "shape": [2, 16, 8, 2560], "scope": "NPU · BF16", "status": "待设备验证"}
+]

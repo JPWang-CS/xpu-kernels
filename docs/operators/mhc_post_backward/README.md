@@ -38,7 +38,7 @@ mhc_post_backward(
 令前向混合为：
 
 $$
-Y_{j,d}=\sum_i \mathrm{h\_res}_{i,j}x_{i,d}+\mathrm{h\_post}_{j} \mathrm{h\_out}_{d}.
+Y_{j,d}=\sum_i {\text{h\textunderscore res}}_{i,j}x_{i,d}+{\text{h\textunderscore post}}_{j} {\text{h\textunderscore out}}_{d}.
 $$
 
 `i` 是旧残差流编号，`j` 是新残差流编号，两者取 0 到 3；`d` 是向量中的特征位置，取 0 到 `D-1`。因此，`h_res[i,j]` 决定旧流 `i` 对新流 `j` 的贡献，`h_post[j]` 决定子层输出 `h_out` 对新流 `j` 的贡献。
@@ -47,10 +47,10 @@ $$
 
 $$
 \begin{aligned}
-\mathrm{grad\_x}_{i,d} &= \sum_j \mathrm{h\_res}_{i,j}\mathrm{grad\_y}_{j,d},\\
-\mathrm{grad\_h\_res}_{i,j} &= \sum_d x_{i,d}\mathrm{grad\_y}_{j,d},\\
-\mathrm{grad\_h\_out}_{d} &= \sum_j \mathrm{h\_post}_{j}\mathrm{grad\_y}_{j,d},\\
-\mathrm{grad\_h\_post}_{j} &= \sum_d \mathrm{h\_out}_{d}\mathrm{grad\_y}_{j,d}.
+{\text{grad\textunderscore x}}_{i,d} &= \sum_j {\text{h\textunderscore res}}_{i,j}{\text{grad\textunderscore y}}_{j,d},\\
+{\text{grad\textunderscore h\textunderscore res}}_{i,j} &= \sum_d x_{i,d}{\text{grad\textunderscore y}}_{j,d},\\
+{\text{grad\textunderscore h\textunderscore out}}_{d} &= \sum_j {\text{h\textunderscore post}}_{j}{\text{grad\textunderscore y}}_{j,d},\\
+{\text{grad\textunderscore h\textunderscore post}}_{j} &= \sum_d {\text{h\textunderscore out}}_{d}{\text{grad\textunderscore y}}_{j,d}.
 \end{aligned}
 $$
 

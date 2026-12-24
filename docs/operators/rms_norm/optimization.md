@@ -137,8 +137,8 @@ outQueueY.FreeTensor(yLocal);
 先只计算 X 和 Y，省略 gamma、rstd 与缓存命中影响。BF16 每元素 2 字节：
 
 $$
-B_{\mathrm{分段两遍读X}}\approx 6MD,
-\qquad B_{\mathrm{保留X}}\approx 4MD.
+B_{\text{分段两遍读X}}\approx 6MD,
+\qquad B_{\text{保留X}}\approx 4MD.
 $$
 
 对 2048×20480，读两遍 X、写一遍 Y 对应 240 MiB，保留 X 后对应 160 MiB；4096×20480 则由 480 MiB 降到 320 MiB。这是程序请求的数据量估算，实际 HBM 流量还取决于缓存。

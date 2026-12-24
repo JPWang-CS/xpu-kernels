@@ -76,6 +76,25 @@ def moe_measurements():
     return [next(item for item in cases if item["case"] == case) for case in selected]
 
 
+def featured_chart(entries):
+    panels = []
+    for entry in entries:
+        if entry.get("featured"):
+            data = entry["result"]
+            shape = "×".join(map(str, entry["shape"]))
+            timing = data["timing"].split(" · ")[-1]
+            panels.append({"case_label": f"{entry['title']} · {shape} · {timing}",
+                           "scope": data["timing"], "winner": data["winner"],
+                           "latency_us": data["latency_us"]})
+    if not panels:
+        return None
+    return {"id": "featured", "title": "典型形状下的单算子耗时",
+            "method": "   /   ".join(dict.fromkeys(p["scope"] for p in panels)),
+            "series": [{"label": "原生基线", "color": COLORS["native"]},
+                       {"label": "最优实现", "color": COLORS["optimized"]}],
+            "cases": panels}
+
+
 def chart_data():
     mhc, _ = mhc_records()
     gpu = load("mhc-post-backward-gpu-ncu.jsonl", "Nsight Compute gpu__time_duration.sum", "mhc_post_backward")
@@ -107,10 +126,16 @@ def chart_data():
                "series": [{"implementation": "native", "label": "原生路径", "color": COLORS["native"]},
                           {"implementation": "optimized", "label": "组合路径", "color": COLORS["optimized"]}],
                "cases": moe_measurements()}]
-    return {"schema_version": 5, "style": STYLE, "sources": ["results/benchmarks/mhc-post-backward-msprof.jsonl",
-            "results/benchmarks/mhc-post-backward-gpu-ncu.jsonl", "results/benchmarks/rmsnorm-npu-cann.jsonl",
-            "results/benchmarks/moe-fixed-capacity-historical.jsonl"],
-            "charts": charts}
+    from homepage_catalog import catalog
+    entries, _ = catalog()
+    featured = featured_chart(entries)
+    if featured:
+        charts.append(featured)
+    sources = ["mhc-post-backward-msprof.jsonl", "mhc-post-backward-gpu-ncu.jsonl",
+               "rmsnorm-npu-cann.jsonl", "moe-fixed-capacity-historical.jsonl"]
+    sources.extend(e["source"] for e in entries if e.get("featured"))
+    return {"schema_version": 5, "style": STYLE,
+            "sources": ["results/benchmarks/" + name for name in dict.fromkeys(sources)], "charts": charts}
 
 
 def plot(data, font_path=None):
@@ -137,10 +162,11 @@ def plot(data, font_path=None):
                          "axes.unicode_minus": False})
     for chart in data["charts"]:
         header_inches = style["header_inches"] + (0.35 if chart.get("note") else 0)
-        rows = math.ceil(len(chart["cases"]) / style["columns"])
+        columns = min(style["columns"], len(chart["cases"]))
+        rows = math.ceil(len(chart["cases"]) / columns)
         height = (header_inches + style["footer_inches"]
                   + rows * style["panel_height_inches"] + (rows-1)*style["panel_gap_inches"])
-        fig, axes = plt.subplots(rows, style["columns"], squeeze=False,
+        fig, axes = plt.subplots(rows, columns, squeeze=False,
                                  figsize=(style["width_inches"], height), dpi=style["dpi"],
                                  facecolor=style["background"])
         fig.subplots_adjust(left=.075, right=.975, top=1-header_inches/height,

@@ -204,6 +204,41 @@
           ]
         }
       ]
+    },
+    {
+      "id": "featured",
+      "title": "典型形状下的单算子耗时",
+      "method": "950DT · BF16 · Event   /   950DT · BF16 · Kernel",
+      "series": [
+        {
+          "label": "原生基线",
+          "color": "#94A3B8"
+        },
+        {
+          "label": "最优实现",
+          "color": "#0D9488"
+        }
+      ],
+      "cases": [
+        {
+          "case_label": "RMSNorm · 2048×20480 · Event",
+          "scope": "950DT · BF16 · Event",
+          "winner": "optimized",
+          "latency_us": [
+            83.16225051879883,
+            48.53065490722656
+          ]
+        },
+        {
+          "case_label": "mHC Post Backward · 2048×4×6144 · Kernel",
+          "scope": "950DT · BF16 · Kernel",
+          "winner": "optimized",
+          "latency_us": [
+            295.689,
+            89.442
+          ]
+        }
+      ]
     }
   ]
 }

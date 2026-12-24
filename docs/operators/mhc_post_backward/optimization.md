@@ -17,7 +17,7 @@
 前向先用 `h_res` 混合旧流，再按 `h_post` 加回子层输出 `h_out`：
 
 $$
-Y_{j,d}=\sum_i \mathrm{h\_res}_{i,j}x_{i,d}+\mathrm{h\_post}_{j} \mathrm{h\_out}_{d}.
+Y_{j,d}=\sum_i {\text{h\textunderscore res}}_{i,j}x_{i,d}+{\text{h\textunderscore post}}_{j} {\text{h\textunderscore out}}_{d}.
 $$
 
 `i`、`j` 分别是旧流和新流编号，范围为 0 到 3；`d` 是这条向量内的特征位置。
@@ -26,10 +26,10 @@ $$
 
 $$
 \begin{aligned}
-\mathrm{grad\_x}_{i,d} &= \sum_j \mathrm{h\_res}_{i,j}\mathrm{grad\_y}_{j,d},\\
-\mathrm{grad\_h\_res}_{i,j} &= \sum_d x_{i,d}\mathrm{grad\_y}_{j,d},\\
-\mathrm{grad\_h\_out}_{d} &= \sum_j \mathrm{h\_post}_{j}\mathrm{grad\_y}_{j,d},\\
-\mathrm{grad\_h\_post}_{j} &= \sum_d \mathrm{h\_out}_{d}\mathrm{grad\_y}_{j,d}.
+{\text{grad\textunderscore x}}_{i,d} &= \sum_j {\text{h\textunderscore res}}_{i,j}{\text{grad\textunderscore y}}_{j,d},\\
+{\text{grad\textunderscore h\textunderscore res}}_{i,j} &= \sum_d x_{i,d}{\text{grad\textunderscore y}}_{j,d},\\
+{\text{grad\textunderscore h\textunderscore out}}_{d} &= \sum_j {\text{h\textunderscore post}}_{j}{\text{grad\textunderscore y}}_{j,d},\\
+{\text{grad\textunderscore h\textunderscore post}}_{j} &= \sum_d {\text{h\textunderscore out}}_{d}{\text{grad\textunderscore y}}_{j,d}.
 \end{aligned}
 $$
 
@@ -152,8 +152,8 @@ ComputeVec<HEADS>(gradY[batch * HEADS * tilingData_->tileD],
 `ComputeVecVF` 是融合的向量计算函数（VF），对每个 64 元素块做三类事情：
 
 1. 对每个 head 读取 `grad_y`，转换到 FP32 寄存器，并将同一块打包到 `packedGradY`；
-2. 用 `\mathrm{h\_post}_{j}` 做 `grad_h_out = Σ_j \mathrm{h\_post}_{j} G_j`，在寄存器内累加后转换回数据 dtype；
-3. 用 `h_out` 对每个 head 做 `grad_h_post = Σ_d \mathrm{h\_out}_{d} G_j` 的累加，并用 `h_res` 对每个 row 做 `grad_x = Σ_j \mathrm{h\_res}_{i,j}G_j`，最后转换回数据 dtype。
+2. 用 `h_post[j]` 做 `grad_h_out = Σ_j h_post[j] * grad_y[j, d]`，在寄存器内累加后转换回数据 dtype；
+3. 用 `h_out[d]` 对每个 head 做 `grad_h_post = Σ_d h_out[d] * grad_y[j, d]` 的累加，并用 `h_res[i, j]` 对每个 row 做 `grad_x = Σ_j h_res[i, j] * grad_y[j, d]`，最后转换回数据 dtype。
 
 下面摘自同一函数，省略了函数签名和前置寄存器加载；保留的代码行均为当前源码原样：
 
