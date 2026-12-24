@@ -66,3 +66,8 @@ python -m xpu_kernels.cli profile --device npu --operator <operator> --tool mspr
 打包沿用一套 `setup.py`，将 `csrc/`、`kernels/include/` 和 DeepJIT 资源一并放入 wheel。新增算子不复制构建系统。源码目录与 wheel 均须核对资源完整性，设备构建和执行记录单独保存。
 
 参考 [DeepGEMM](https://github.com/deepseek-ai/DeepGEMM)、[DeepJIT](https://github.com/deepseek-ai/DeepJIT) 的公共运行时组织，以及 [TileKernels](https://github.com/deepseek-ai/TileKernels/tree/main/tile_kernels/mhc) 的同名多设备实现。这里保留本库的统一 Python API、独立 golden 和验收流程。
+
+
+### Ascend C 头文件
+
+DeepJIT 在编译前解析依赖，设备头文件使用尖括号引用，包括 `#include <kernel_operator.h>`。项目内引用从 `xpu_kernels/` 开始，避免任何循环引用。即使文件有 include guard，DeepJIT 仍可能在预处理前遇到循环。执行 `python tools/check_repository_layout.py` 检查这些条件。主机扩展构建成功后，还需实际调用算子才能确认设备侧编译成功。

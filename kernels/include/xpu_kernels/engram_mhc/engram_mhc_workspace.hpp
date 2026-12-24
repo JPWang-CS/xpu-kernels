@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <cstdint>
 
 #include <xpu_kernels/engram_mhc/common__workspace_plan.hpp>

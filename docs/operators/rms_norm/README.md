@@ -73,7 +73,7 @@ NPU 内部同时计算 FP32 `rstd`，形状为 `[...,1]`，用于验证和后续
 在仓库根目录准备所需依赖。GPU：
 
 ```bash
-python -m pip install -e '.[gpu,dev]'
+python -m pip install -e '.[gpu]'
 python -m xpu_kernels.cli check-env --backend gpu
 python -m xpu_kernels.cli build --backend gpu --operator rms_norm
 python -m xpu_kernels.cli test --device cuda --operator rms_norm

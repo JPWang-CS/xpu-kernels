@@ -14,8 +14,8 @@
  */
 #pragma once
 
-#include "tensor_api/tensor.h"
-#include "c_api/asc_simd.h"
+#include <tensor_api/tensor.h>
+#include <c_api/asc_simd.h>
 
 namespace Blaze::Gemm::Tile {
 using asc::te::c0_element;

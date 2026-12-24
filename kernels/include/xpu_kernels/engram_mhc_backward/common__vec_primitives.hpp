@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <xpu_kernels/engram_mhc_backward/common__compensated_rms.hpp>
 
 using namespace AscendC;

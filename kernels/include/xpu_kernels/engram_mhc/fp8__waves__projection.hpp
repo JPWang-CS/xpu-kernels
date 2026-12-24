@@ -9,8 +9,8 @@
  */
 
 #pragma once
-#include "kernel_operator.h"
-#include "kernel_struct_fixpipe.h"
+#include <kernel_operator.h>
+#include <kernel_struct_fixpipe.h>
 #include <xpu_kernels/engram_mhc/fp8__waves__workspace_layout.hpp>
 namespace Fp8Waves {
 using namespace AscendC;

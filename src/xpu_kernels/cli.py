@@ -36,17 +36,21 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     env = commands.add_parser("check-env", help="inspect local toolchains and devices")
     env.add_argument("--backend", choices=("all", "gpu", "npu"), default="all")
-    build = commands.add_parser("build", help="build the selected native backend")
+    build = commands.add_parser(
+        "build", help="build CUDA C++ or the Ascend host extension",
+        description="GPU builds CUDA C++ by default. NPU builds the shared Ascend host extension. "
+                    "DeepJIT, Triton and TileLang compile device code on first use.",
+    )
     build.add_argument("--backend", choices=("gpu", "npu"), required=True)
     build.add_argument("--force", action="store_true")
     build.add_argument("--implementation", choices=("cuda", "triton", "auto", "native", "optimized", "tilelang"))
-    example = commands.add_parser("example", help="run one RMSNorm correctness example")
+    example = commands.add_parser("example", help="run one operator example")
     example.add_argument("--device", choices=("cuda", "npu"), required=True)
     example.add_argument("--implementation", choices=("cuda", "triton", "ascendc", "auto", "native", "optimized", "tilelang"))
     example.add_argument("--shape", type=_csv_shapes)
     test = commands.add_parser("test", help="run golden and backend correctness cases")
     test.add_argument("--device", choices=("cuda", "npu"), required=True)
-    bench = commands.add_parser("bench", help="measure RMSNorm implementations over aligned and tail shapes")
+    bench = commands.add_parser("bench", help="measure the selected operator on its supported workloads")
     bench.add_argument("--device", choices=("cuda", "npu"), required=True)
     bench.add_argument("--shapes", type=_csv_shapes, default=None)
     bench.add_argument("--batches", "--repeats", dest="batches", type=int, default=20)

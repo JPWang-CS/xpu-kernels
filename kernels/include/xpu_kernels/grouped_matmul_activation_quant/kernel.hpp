@@ -10,8 +10,8 @@
 
 #pragma once
 
-#include "kernel_operator.h"
-#include "lib/matmul_intf.h"
+#include <kernel_operator.h>
+#include <lib/matmul_intf.h>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__epilogue__block__block_epilogue_gelu_tanh_mx_quant.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__block__block_mmad_qgmm_mx.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__block__block_scheduler_gmm_swat_with_tail_split.hpp>
@@ -47,9 +47,9 @@ __aicore__ inline void GmmActivationMxQuantMxfp8(
     uint32_t scaleKBL1,
     uint32_t dbL0C)
 {
-    using AType = AscendC::fp8_e4m3fn_t;
-    using BType = AscendC::fp8_e4m3fn_t;
-    using OutputType = AscendC::fp8_e4m3fn_t;
+    using AType = fp8_e4m3fn_t;
+    using BType = fp8_e4m3fn_t;
+    using OutputType = fp8_e4m3fn_t;
     using MmadCType = float;
     using LayoutA = asc::te::nd_ext_layout_ptn;
     using LayoutB = asc::te::nz_layout_ptn;

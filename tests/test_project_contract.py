@@ -22,6 +22,16 @@ from xpu_kernels.cli import _csv_shapes, _parser, _profile_command, _profile_sub
 
 
 class ProjectContractTests(unittest.TestCase):
+    def test_gpu_dependencies_do_not_apply_to_npu(self):
+        from xpu_kernels.environment import inspect_environment
+        with patch("xpu_kernels.environment._spec", return_value=False):
+            gpu = inspect_environment("gpu")["missing"]
+            npu = inspect_environment("npu")["missing"]
+        for dependency in ("triton", "tilelang"):
+            self.assertTrue(any(dependency in item for item in gpu))
+            self.assertFalse(any(dependency in item for item in npu))
+
+
     def test_cann_version_reads_toolkit_install_record_and_build(self):
         from xpu_kernels.bench import _cann_version
 

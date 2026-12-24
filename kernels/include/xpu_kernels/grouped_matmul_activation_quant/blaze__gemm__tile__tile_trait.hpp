@@ -16,7 +16,7 @@
 
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__common_utils.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__layout_utils.hpp>
-#include "tensor_api/tensor.h"
+#include <tensor_api/tensor.h>
 
 namespace Blaze::Gemm::Tile {
 
@@ -74,7 +74,7 @@ using CopyL0C2UBTraitMix = CopyL0C2UBTraitSplitM;
 
 struct CopyGM2L1TraitPreAllocation {
     using TraitType = asc::te::gm_to_l1_trait;
-    static constexpr const TraitType value = asc::te::gm_to_l1_trait{true};
+    static constexpr const TraitType value = asc::te::gm_to_l1_trait{};
 };
 
 constexpr asc::te::l0c_to_gm_trait COPY_L0C2GM_RELU_TRAIT = asc::te::l0c_to_gm_trait{asc::te::round_mode::default_round,

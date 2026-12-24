@@ -11,9 +11,9 @@
 #pragma once
 
 #include <xpu_kernels/engram_mhc_backward/common__args.hpp>
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 
-#include "kernel_struct_fixpipe.h"
+#include <kernel_struct_fixpipe.h>
 
 using namespace AscendC;
 

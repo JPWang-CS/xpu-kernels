@@ -14,8 +14,8 @@
  */
 #pragma once
 
-#include "kernel_basic_intf.h"
-#include "c_api/sync/sync.h"
+#include <kernel_basic_intf.h>
+#include <c_api/sync/sync.h>
 
 // bisheng --asc-aicore-lang 混合编译（host/device 双边）时，host 侧不定义 __NPU_ARCH__，
 // 此时编译器内置 pipe_t 枚举中缺少 PIPE_FIX 成员，而本文件的模板默认实参

@@ -13,9 +13,7 @@ license-files = ["LICENSE", "kernels/include/xpu_kernels/*/LICENSE", "third-part
 dependencies = ["torch", "ninja>=1.11"]
 
 [project.optional-dependencies]
-gpu = ["triton"]
-mhc-gpu = ["torch>=2.13", "tilelang>=0.1.15,<0.2"]
-npu = []
+gpu = ["torch>=2.13", "triton", "tilelang>=0.1.15,<0.2"]
 dev = ["pytest"]
 
 [project.scripts]

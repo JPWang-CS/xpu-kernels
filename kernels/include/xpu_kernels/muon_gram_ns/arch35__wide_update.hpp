@@ -9,7 +9,7 @@
  */
 
 #pragma once
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <xpu_kernels/muon_gram_ns/arch35__matmul_cube.hpp>
 #include <xpu_kernels/muon_gram_ns/arch35__norm_scale.hpp>
 

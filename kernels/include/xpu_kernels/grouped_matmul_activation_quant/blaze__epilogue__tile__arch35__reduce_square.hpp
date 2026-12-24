@@ -14,8 +14,8 @@
  */
 #pragma once
 
-#include "tensor_api/tensor.h"
-#include "kernel_operator.h"
+#include <tensor_api/tensor.h>
+#include <kernel_operator.h>
 
 namespace Blaze::Epilogue::Tile {
 

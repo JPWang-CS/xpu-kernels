@@ -19,7 +19,7 @@
 // No rstd factoring outside the dot, no gamma folding, no early BF16
 // quantization of partials.
 
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 
 namespace engram_onchip {
 

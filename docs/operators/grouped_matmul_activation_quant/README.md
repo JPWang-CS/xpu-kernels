@@ -18,6 +18,7 @@ K、N 为 256 的正整数倍，专家数为 1 到 1024。允许空专家。入�
 
 ```bash
 python -m xpu_kernels.cli test --device npu --operator grouped_matmul_activation_quant
+python -m xpu_kernels.cli bench --device npu --operator grouped_matmul_activation_quant --warmup 20 --batches 10 --iterations-per-batch 50
 ```
 
 [实现与验证范围](optimization.md)

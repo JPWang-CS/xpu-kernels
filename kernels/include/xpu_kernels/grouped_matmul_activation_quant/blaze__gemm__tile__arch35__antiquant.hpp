@@ -37,9 +37,9 @@
 
 #pragma once
 
-#include "kernel_basic_intf.h"
-#include "reg_compute/kernel_reg_compute_intf.h"
-#include "tensor_api/tensor.h"
+#include <kernel_basic_intf.h>
+#include <reg_compute/kernel_reg_compute_intf.h>
+#include <tensor_api/tensor.h>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__common_utils.hpp>
 
 namespace Blaze::Gemm::Tile {

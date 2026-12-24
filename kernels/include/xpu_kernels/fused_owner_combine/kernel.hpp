@@ -10,7 +10,7 @@
  * Every multiply and add rounds to fp32 separately (no FMA, no tree reduction).
  *   final row       = bf16(rint(where(active, output, 0)))
  */
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <xpu_kernels/fused_owner_combine/tiling.hpp>
 
 extern "C" __global__ __aicore__ void fused_owner_combine(GM_ADDR receivedSlots, GM_ADDR topkIds, GM_ADDR topkWeights, GM_ADDR activeMask, GM_ADDR out, uint32_t batchSize, uint32_t hiddenSize, uint32_t topKValue, uint32_t localExpertNum, uint32_t epSize) {

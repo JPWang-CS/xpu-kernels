@@ -9,7 +9,7 @@
  */
 
 #pragma once
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 
 namespace DynamicWave {
 using namespace AscendC;

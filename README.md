@@ -1,21 +1,42 @@
 <div align="center">
 
-# xpu-kernels
+<img src="docs/assets/xpu-kernels-masthead.png" width="360" alt="xpu-kernels · GPU / NPU Kernel Library">
 
-**面向训练与推理的 GPU / NPU 算子库**
+**面向 PyTorch 的训练与推理算子**
 
-PyTorch &nbsp; · &nbsp; NVIDIA CUDA &nbsp; · &nbsp; Ascend C &nbsp; · &nbsp; DeepJIT
-
-[算子目录](#operators) &nbsp; / &nbsp; [性能实测](#benchmarks) &nbsp; / &nbsp; [快速上手](#quick-start) &nbsp; / &nbsp; [开发指南](docs/repository-layout.md)
+[性能实测](#benchmarks)　·　[算子目录](#operators)　·　[快速上手](#quick-start)　·　[开发指南](docs/repository-layout.md)
 
 </div>
 
+<!-- BEGIN homepage-performance -->
+<a id="benchmarks"></a>
+
+## 性能实测
+
+![Ascend 950DT 上的 RMSNorm 与 mHC Post Backward 耗时对比](docs/assets/benchmark-featured.png)
+
+| 算子 | 典型输入 | 设备与计时 | 原生 → 最优 (μs) | 加速比 |
+| :--- | :--- | :--- | ---: | ---: |
+| [RMSNorm](docs/operators/rms_norm/optimization.md) | 2048×20480 | 950DT · BF16 · Event | 83.16 → 48.53 | **1.71×** |
+| [mHC Post Backward](docs/operators/mhc_post_backward/optimization.md) | 2048×4×6144 | 950DT · BF16 · Kernel | 295.69 → 89.44 | **3.31×** |
+
+Event 记录流上一次调用的耗时，Kernel 仅统计设备内核。加速比按同一行的耗时中位数计算。[复现方法](docs/benchmarking.md)
+
+### Ascend 950DT · DeepJIT 单次调用
+
+| 算子 | 输入规模 | 数据类型 | Event 中位数 |
+| :--- | :--- | :--- | ---: |
+| [GEMM SYRK](results/benchmarks/gemm_syrk-npu.jsonl) | 513×512 | BF16 | **21.07 μs** |
+| [Muon Gram-NS](results/benchmarks/muon_gram_ns-npu.jsonl) | 128×64 | BF16 | **55.80 μs** |
+| [Engram mHC](results/benchmarks/engram_mhc-npu.jsonl) | 1024×4×3584 · K=3840 | BF16 | **406.25 μs** |
+| [Engram mHC Backward](results/benchmarks/engram_mhc_backward-npu.jsonl) | 256×4×256 · K=256 | BF16 | **62.89 μs** |
+| [Grouped Matmul + GeLU + MXFP8](results/benchmarks/grouped_matmul_activation_quant-npu.jsonl) | 256×256 · N=256 · E=2 | MXFP8 | **68.03 μs** |
+
+固定输入通过数值检查后预热 20 次，再测 10 批，每批 50 次。点击算子名查看原始样本和误差。这些用例仅报告绝对延迟。
+
 <a id="operators"></a>
 
-<!-- BEGIN homepage-performance -->
 ## 算子目录
-
-点击接口查看输入约束和示例，点击功能查看内核设计。目标设备表示实现面向的平台。
 
 | 领域 | Python API | 功能 | 目标设备 |
 | :--- | :--- | :--- | :--- |
@@ -30,18 +51,7 @@ PyTorch &nbsp; · &nbsp; NVIDIA CUDA &nbsp; · &nbsp; Ascend C &nbsp; · &nbsp; 
 | **Engram** | [`engram_mhc`](docs/operators/engram_mhc/README.md) | [Engram 四路残差融合](docs/operators/engram_mhc/optimization.md) | Ascend 950 |
 |  | [`engram_mhc_backward`](docs/operators/engram_mhc_backward/README.md) | [Engram 四路残差反向](docs/operators/engram_mhc_backward/optimization.md) | Ascend 950 |
 
-<a id="benchmarks"></a>
-
-## 性能实测
-
-![典型输入下的原生与优化耗时](docs/assets/benchmark-featured.png)
-
-| 算子 | 典型输入 | 设备与计时 | 原生 → 最优 (μs) | 加速比 |
-| :--- | :--- | :--- | ---: | ---: |
-| [RMSNorm](docs/operators/rms_norm/optimization.md) | 2048×20480 | 950DT · BF16 · Event | 83.16 → 48.53 | **1.71×** |
-| [mHC Post Backward](docs/operators/mhc_post_backward/optimization.md) | 2048×4×6144 | 950DT · BF16 · Kernel | 295.69 → 89.44 | **3.31×** |
-
-同一输入和计时条件下，按耗时中位数选择一个实现。Event 计整次调用，Kernel 计设备内核。[复现方法](docs/benchmarking.md) · [全部验证状态](docs/operators/README.md)
+[所有接口与验证状态](docs/operators/README.md)　·　[测试与性能分析](docs/benchmarking.md)
 <!-- END homepage-performance -->
 
 <a id="quick-start"></a>
@@ -51,20 +61,24 @@ PyTorch &nbsp; · &nbsp; NVIDIA CUDA &nbsp; · &nbsp; Ascend C &nbsp; · &nbsp; 
 ```bash
 git clone --recurse-submodules https://github.com/JPWang-CS/xpu-kernels.git
 cd xpu-kernels
-python -m pip install -e '.[gpu,mhc-gpu,dev]'  # NVIDIA GPU，含 mHC
 ```
 
-昇腾 NPU 环境先手动 source 所选 CANN，再执行 `python -m pip install -e '.[dev]'`。依赖、工具链与构建说明见[安装指南](docs/getting-started.md)。
+| 平台 | 安装 | 构建 |
+| :--- | :--- | :--- |
+| NVIDIA GPU | `python -m pip install -e '.[gpu]'` | `xpu-kernels build --backend gpu` |
+| 昇腾 NPU | `python -m pip install -e .` | `xpu-kernels build --backend npu` |
+
+GPU 使用 CUDA C++、Triton 和 TileLang。NPU 需先配好 torch_npu 并手动加载 CANN，DeepJIT 在首次调用时编译 Ascend C 内核。[环境与版本要求](docs/getting-started.md)
 
 ```python
 import torch
 from xpu_kernels import rms_norm
 
 x = torch.randn(128, 4096, device="cuda", dtype=torch.bfloat16)
-weight = torch.ones(4096, device=x.device, dtype=x.dtype)
+weight = torch.ones(x.size(-1), device=x.device, dtype=x.dtype)
 y = rms_norm(x, weight)
 ```
 
-## License
+## 许可证
 
-公共代码采用 [Apache-2.0](LICENSE)。DeepSeek TileKernels GPU 源码保留随附的 [MIT License](src/xpu_kernels/backends/_tilekernels/LICENSE)。CANN 衍生的 NPU 内核保留 [CANN Open Software License 2.0](kernels/include/xpu_kernels/rms_norm/LICENSE)。NPU JIT 运行时使用 [DeepJIT](https://github.com/deepseek-ai/DeepJIT)。[第三方说明](THIRD_PARTY_NOTICES.md)
+[Apache-2.0](LICENSE)　·　[第三方源码及许可范围](THIRD_PARTY_NOTICES.md)

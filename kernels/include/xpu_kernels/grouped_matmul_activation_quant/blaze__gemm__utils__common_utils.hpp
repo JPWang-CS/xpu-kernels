@@ -15,9 +15,9 @@
 
 #pragma once
 
-#include "kernel_basic_intf.h"
-#include "std/algorithm.h"
-#include "tensor_api/utils/utils.h"
+#include <kernel_basic_intf.h>
+#include <std/algorithm.h>
+#include <tensor_api/utils/utils.h>
 // 引入 sync.h 使 host 边 PIPE_FIX 兜底宏先于下方 Deprecated 模板默认实参生效
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__sync.hpp>
 

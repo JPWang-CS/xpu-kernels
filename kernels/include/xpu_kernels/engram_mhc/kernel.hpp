@@ -12,7 +12,7 @@
 
 #include <cstdint>
 
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <xpu_kernels/engram_mhc/engram_mhc_workspace.hpp>
 
 #define XPU_ENGRAM_MHC_MODE_DYNAMIC_PANEL 0

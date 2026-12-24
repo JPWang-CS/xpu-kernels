@@ -17,3 +17,16 @@ def case():
     # Identical tokens and a one-hot memory vector allow a single-column reference.
     small = [x[:1] for x in args[:4]] + [args[4][:1, :1], args[5][:, :1], args[6][:1], *args[7:]]
     return args, engram_mhc_golden(*small).expand_as(args[0])
+
+
+def additional_cases():
+    import torch
+    from .engram_mhc_golden import engram_mhc_golden
+    # One nonzero memory column keeps the reference exact without a dense host GEMM.
+    args = list(inputs(1024, 3584, 3840))
+    rng = torch.Generator().manual_seed(73)
+    args[0] = torch.rand(args[0].shape, generator=rng).bfloat16()
+    args[2] = torch.rand(args[2].shape, generator=rng)
+    args[4][:, 0] = torch.linspace(0.5, 1.5, 1024)
+    small = [*args[:4], args[4][:, :1], args[5][:, :1], args[6][:1], *args[7:]]
+    yield "varying_tokens", args, engram_mhc_golden(*small)

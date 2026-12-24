@@ -14,6 +14,7 @@ engram_mhc(residual_in, h_out, h_post, h_res, memory, key_weights, value_weights
 
 ```bash
 python -m xpu_kernels.cli test --device npu --operator engram_mhc
+python -m xpu_kernels.cli bench --device npu --operator engram_mhc --warmup 20 --batches 10 --iterations-per-batch 50
 ```
 
 [优化设计与验证范围](optimization.md)

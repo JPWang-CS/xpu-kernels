@@ -12,6 +12,7 @@ muon_gram_ns(g)
 
 ```bash
 python -m xpu_kernels.cli test --device npu --operator muon_gram_ns
+python -m xpu_kernels.cli bench --device npu --operator muon_gram_ns --warmup 20 --batches 10 --iterations-per-batch 50
 ```
 
 [优化设计与验证范围](optimization.md)

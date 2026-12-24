@@ -57,10 +57,34 @@ def check(root: Path = ROOT) -> list[str]:
             errors.append(f"kernel entry must live in its operator directory: {path.name}")
         elif any(child.is_dir() for child in path.iterdir()):
             errors.append(f"nested operator kernel directory: {path.name}")
+    graph = {}
     for path in (root / "kernels").rglob("*.hpp"):
-        for include in re.findall(r"#\s*include\s*<([^>]+)>", path.read_text(encoding="utf-8")):
-            if include.startswith("xpu_kernels/") and not (headers / include).is_file():
+        text = path.read_text(encoding="utf-8")
+        if re.search(r'^\s*#\s*include\s*"', text, re.MULTILINE):
+            errors.append(f"DeepJIT requires angle-bracket includes: {path.name}")
+        graph[path] = []
+        for include in re.findall(r"^\s*#\s*include\s*<([^>]+)>", text, re.MULTILINE):
+            if not include.startswith("xpu_kernels/"):
+                continue
+            target = headers / include
+            if ".." in target.parts or not target.is_file():
                 errors.append(f"broken include in {path.name}: {include}")
+            else:
+                graph[path].append(target)
+
+    # DeepJIT follows all include directives before preprocessing device macros.
+    visited = set()
+
+    def walk(path, parents):
+        if path in parents:
+            errors.append(f"circular DeepJIT include: {path.name}")
+        elif path not in visited:
+            visited.add(path)
+            for target in graph.get(path, ()):
+                walk(target, parents | {path})
+
+    for path in graph:
+        walk(path, set())
     for path in (package / "backends").glob("*.py"):
         if path.stem.startswith("_"):
             continue

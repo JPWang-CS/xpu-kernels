@@ -15,7 +15,7 @@ python -m xpu_kernels.cli check-env --backend npu
 python -m xpu_kernels.cli build --backend npu
 ```
 
-`build` 可使用 `--operator rms_norm` 或 `--operator mhc_post_backward` 限定算子。完整安装和依赖说明见[安装指南](getting-started.md)。
+默认 `build --backend gpu` 构建 CUDA C++ 扩展，Triton 和 TileLang 在首次调用时编译内核。`build --backend npu` 构建共用主机扩展，设备内核在首次执行对应算子时由 DeepJIT 编译。完整安装和依赖说明见[安装指南](getting-started.md)。
 
 ## 2. 正确性
 
@@ -104,10 +104,11 @@ benchmark JSONL 保存原始采样和环境信息，目录及字段说明见[记
 
 ### 发布一个算子的代表结果
 
-同一算子的分块、流水和调度方案共用一个公开 API、一个文档目录和一条[算子清单](../tools/operator_catalog.json)记录。发布时只保留胜出的优化方案，原生基线用于对照和必要的回退。先按实际负载选定典型输入，避免按加速比反选 shape。清单顺序决定表格顺序。首页目录按 family 分组并显示 device，性能区只展示已有独立设备实测的算子，默认展开十项，精选项优先，其余可展开查看。[完整索引](operators/README.md) 展示所有行。
+同一算子的分块、流水和调度方案共用一个公开 API、一个文档目录和一条[算子清单](../tools/operator_catalog.json)记录。发布时只保留胜出的优化方案，原生基线用于对照和必要的回退。先按实际负载选定典型输入，避免按加速比反选 shape。清单顺序决定表格顺序。首页先放实测结果，再按 `family` 分组显示接口和目标设备，性能区只展示已有独立设备实测的算子，默认展开十项，精选项优先，其余可展开查看。[完整索引](operators/README.md) 展示所有行。
 
 - 尚无独立设备测量时，填写 `api`、`summary`、`shape`、`scope`、`status`。组合路径的耗时只放在详情页。
-- 已有测量时，用 `source` 指向 `results/benchmarks/` 下的同批 JSONL，指定 `dtype` 和所有已验收的 `candidates`。文件必须包含同条件的 `native` 基线。代表输入下已通过验证的实现若未列入候选，生成脚本会报错。不要把不同计时方法或不同设备的数据混在同一对照组。
+- 只有独立耗时时，设置 `absolute_only: true`，用 `source` 指向单条固定用例记录。发布前核对设备、形状、数据类型、非默认流精度输出和 10 批原始样本。此类数据只展示绝对延迟。
+- 已有原生对照时，用 `source` 指向 `results/benchmarks/` 下的同批 JSONL，指定 `dtype` 和所有已验收的 `candidates`。文件必须包含同条件的 `native` 基线。代表输入下已通过验证的实现若未列入候选，生成脚本会报错。不要把不同计时方法或不同设备的数据混在同一对照组。
 - 按实现合并该输入的全部重复样本，Event 使用批次均值（毫秒），Kernel 使用逐次耗时（微秒）。每个实现的轮数和样本数须匹配。取中位数最低的实现，平局优先原生，其次按清单顺序。其他输入和其他后端保留在算子详情页。
 - 最多两项可配置 `featured: true` 和 `title`。优先挑选能说明不同优化方法的代表算子。首页图与表使用同一次筛选规则，各面板独立刻度。详情页沿用完整多形状图。
 
@@ -124,3 +125,17 @@ python tools/render_homepage_performance.py --check
 中文字体可通过 `python tools/render_homepage_charts.py --font <字体文件>` 指定。图片中的单位、计时方式、设备和实现与数据记录一致；`--check` 核对数据、公共样式与已保存图片，生成后检查图中文字和间距。
 
 算子实测表与优化设计放在各自的[算子文档](operators/README.md)中，历史 RMSNorm 多 shape 数据保留在[性能索引](performance/README.md)。
+
+
+## 独立 DeepJIT 算子的固定用例
+
+在已加载 CANN 的 Ascend 950DT 环境中，下面的命令从仓库根目录执行。将算子名换成 `muon_gram_ns`、`engram_mhc`、`engram_mhc_backward` 或 `grouped_matmul_activation_quant` 可测对应固定输入。
+
+```bash
+python -m xpu_kernels.cli test --device npu --operator gemm_syrk
+python -m xpu_kernels.cli bench --device npu --operator gemm_syrk --warmup 20 --batches 10 --iterations-per-batch 50 --output runs/gemm_syrk-npu.jsonl
+```
+
+首页输入规模以第一个张量的形状为主。Engram 的 K 是记忆向量宽度，分组矩阵乘的 N 是输出宽度，E 是专家数。
+
+输入在计时前驻留设备。每次调用包含输出分配和框架调度，首次编译与主机参考计算在计时区间之外。非默认流逐输出对照参考，浮点结果检查有限性并采用 rtol 0.05、atol 0.02，量化指数逐字节比对。固定用例只说明该输入的结果，完整精度矩阵和端到端收益需分别验证。

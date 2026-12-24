@@ -9,7 +9,7 @@
  */
 
 #pragma once
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <xpu_kernels/engram_mhc/common__residual_front.hpp>
 #include <xpu_kernels/engram_mhc/bf16__panels__workspace_layout.hpp>
 namespace Bf16Panels {

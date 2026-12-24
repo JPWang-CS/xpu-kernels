@@ -9,8 +9,8 @@
  */
 
 #pragma once
-#include "kernel_operator.h"
-#include "kernel_struct_fixpipe.h"
+#include <kernel_operator.h>
+#include <kernel_struct_fixpipe.h>
 #include <xpu_kernels/engram_mhc/dynamic_key__direct__workspace_layout.hpp>
 namespace DynamicWave {
 using namespace AscendC;

@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #pragma once
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <cfloat>
 
 // Like PanguMegaMhc, represent a nonnegative statistic by sum minus carry.

@@ -13,7 +13,7 @@
  * Vector ops are used exactly where the helper used tensor ops; branch decisions
  * are device-side scalars (no host sync).
  */
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <xpu_kernels/fused_quant_payload/tiling.hpp>
 
 namespace {

@@ -9,8 +9,8 @@
  */
 
 #pragma once
-#include "kernel_operator.h"
-#include "kernel_struct_fixpipe.h"
+#include <kernel_operator.h>
+#include <kernel_struct_fixpipe.h>
 #include <xpu_kernels/engram_mhc/dynamic_key__block_norm__workspace_layout.hpp>
 namespace DynamicPanel {
 using namespace AscendC;

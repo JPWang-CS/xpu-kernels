@@ -8,7 +8,7 @@
  * clamp(0, downRows-1) is a no-op for local pairs (inverse_index is a valid row
  * exactly when the pair is local), so the raw row index is used.
  */
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <xpu_kernels/fused_send_slots/tiling.hpp>
 
 extern "C" __global__ __aicore__ void fused_send_slots(GM_ADDR downProj, GM_ADDR inverseIndex, GM_ADDR routeIds, GM_ADDR gatheredActive, GM_ADDR out, uint32_t pairs, uint32_t downRows, uint32_t hiddenSize, uint32_t expertStart, uint32_t expertEnd, uint32_t pairsPerBlock) {

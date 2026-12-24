@@ -9,7 +9,7 @@
  */
 
 #pragma once
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <xpu_kernels/engram_mhc/common__residual_front.hpp>
 #include <xpu_kernels/engram_mhc/fp8__panels__workspace_layout.hpp>
 namespace Fp8Panels {

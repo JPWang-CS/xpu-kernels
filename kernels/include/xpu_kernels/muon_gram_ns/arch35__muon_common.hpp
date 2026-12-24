@@ -10,7 +10,7 @@
 
 #pragma once
 #include <type_traits>
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 
 namespace NS {
 constexpr uint32_t LANES = 128;

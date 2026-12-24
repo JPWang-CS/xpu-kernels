@@ -9,7 +9,7 @@ from statistics import median
 from typing import Any
 
 _HEADER = (
-    "| 算子 | 功能与方案 | 典型输入 | 设备与计时 | 原生 → 最优 (μs) | 加速比 / 状态 |",
+    "| 算子 | 功能与方案 | 典型输入 | 设备与计时 | 耗时 (μs) | 加速比 / 状态 |",
     "| --- | --- | --- | --- | --- | --- |",
 )
 
@@ -90,6 +90,32 @@ def select_best(entry, records):
             "latency_us": [times["native"], times[best]]}
 
 
+def fixed_case_latency(entry, row):
+    """Accept one absolute NPU measurement, never infer a speedup."""
+    api = entry["api"]
+    expected = dict(operator=api, shape=entry["shape"], dtype=entry["dtype"],
+                    record_kind="deepjit_operator_smoke_bench", execution_path="deepjit",
+                    device="npu", measurement_method="torch.npu.Event.elapsed_time",
+                    measurement_scope="device_stream_elapsed_per_call", latency_unit="us",
+                    warmup_iterations=20, batches=10, iterations_per_batch=50)
+    if any(row.get(k) != v for k, v in expected.items()) or "950DT" not in row.get("hardware", ""):
+        raise ValueError(f"{api}: unexpected workload, hardware or timing method")
+    check = row["correctness"]
+    outputs = check["outputs"]
+    if (check.get("status") != "SMOKE_PASS" or check.get("stream") != "non_default_npu_stream"
+            or not outputs or len(outputs) != len(row["outputs"])
+            or any(o.get("all_finite") is not True for o in outputs)
+            or any(o.get("mismatched_bytes", 0) for o in outputs)):
+        raise ValueError(f"{api}: missing fixed-case accuracy evidence")
+    samples = row["latency_us_samples"]
+    if len(samples) != 10 or not all(math.isfinite(x) and x > 0 for x in samples):
+        raise ValueError(f"{api}: invalid Event samples")
+    us = median(samples)
+    if not math.isclose(us, row["latency_us_median"]):
+        raise ValueError(f"{api}: inconsistent median")
+    return us
+
+
 def overview(entries, exports, limit=10):
     """Fold measured rows beyond the default README limit."""
     table = render_catalog(entries, exports, measured_only=True)
@@ -115,14 +141,26 @@ def catalog():
         for name in ("README.md", "optimization.md"):
             if not (ROOT / "docs/operators" / api / name).is_file():
                 raise ValueError(f"{api}: missing {name}")
-        if "result" in entry or ("status" in entry) == ("source" in entry):
+        if "result" in entry or "absolute_us" in entry or ("status" in entry) == ("source" in entry):
             raise ValueError(f"{api}: require either a source or a pending status")
         if "source" in entry:
             name = entry["source"]
             if Path(name).name != name or not name.endswith(".jsonl"):
                 raise ValueError(f"{api}: invalid source")
             with (ROOT / "results/benchmarks" / name).open(encoding="utf-8") as stream:
-                entry["result"] = select_best(entry, (json.loads(line) for line in stream if line.strip()))
+                records = [json.loads(line) for line in stream if line.strip()]
+                if entry.get("absolute_only"):
+                    row, = records
+                    entry["absolute_us"] = fixed_case_latency(entry, row)
+                    dims = "×".join(map(str, row["shape"]))
+                    if api in ("engram_mhc", "engram_mhc_backward"):
+                        dims += f" · K={row['inputs'][4]['shape'][-1]}"
+                    elif api == "grouped_matmul_activation_quant":
+                        e, blocks, *_ = row["inputs"][2]["shape"]
+                        dims += f" · N={blocks * 32} · E={e}"
+                    entry["workload"] = dims
+                else:
+                    entry["result"] = select_best(entry, records)
     render_catalog(entries, exports)
     return entries, exports
 
@@ -155,6 +193,13 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
             summary += f" · `{winner}`"
             latency, result = f"{nat_us:.2f} → {opt_us:.2f}", f"{nat_us / opt_us:.2f}×"
             featured_count += int(featured)
+        elif "absolute_us" in entry:
+            if featured:
+                raise ValueError("absolute timings cannot be featured as speedups")
+            shape_str = "×".join(map(str, entry["shape"]))
+            timing = f"950DT · {entry['scope']} · Event"
+            latency = f"{entry['absolute_us']:.2f}"
+            result = "固定用例通过"
         else:
             if featured:
                 raise ValueError(f"entry {api}: unmeasured entry cannot be featured")

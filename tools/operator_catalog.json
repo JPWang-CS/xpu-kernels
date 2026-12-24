@@ -4,9 +4,9 @@
   {"api": "fused_quant_payload", "summary": "量化与通信打包", "shape": [16, 2560], "scope": "NPU · BF16", "status": "待设备验证", "family": "MoE", "device": "NPU"},
   {"api": "fused_send_slots", "summary": "专家结果槽位整理", "shape": "N×2560", "scope": "NPU · BF16", "status": "待设备验证", "family": "MoE", "device": "NPU"},
   {"api": "fused_owner_combine", "summary": "专家输出加权合并", "shape": [2, 16, 8, 2560], "scope": "NPU · BF16", "status": "待设备验证", "family": "MoE", "device": "NPU"},
-  {"api": "gemm_syrk", "summary": "对称自乘与残差融合", "shape": [2624, 7168], "scope": "950DT · BF16", "status": "待设备验证", "family": "矩阵计算", "device": "Ascend 950"},
-  {"api": "muon_gram_ns", "summary": "Muon 五轮正交化", "shape": [2624, 7168], "scope": "950DT · BF16", "status": "待设备验证", "family": "优化器", "device": "Ascend 950"},
-  {"api": "engram_mhc", "summary": "Engram 四路残差融合", "shape": [4096, 4, 3584], "scope": "950DT · BF16", "status": "待设备验证", "family": "Engram", "device": "Ascend 950"},
-  {"api": "engram_mhc_backward", "summary": "Engram 四路残差反向", "shape": [4096, 4, 3584], "scope": "950DT · BF16", "status": "待设备验证", "family": "Engram", "device": "Ascend 950"},
-  {"api": "grouped_matmul_activation_quant", "summary": "分组矩阵乘、GeLU 与 MX 量化", "shape": [256, 256], "scope": "950DT · MXFP8", "status": "待设备验证", "family": "MoE", "device": "Ascend 950"}
+  {"api": "gemm_syrk", "summary": "对称自乘与残差融合", "shape": [513, 512], "scope": "BF16", "family": "矩阵计算", "device": "Ascend 950", "title": "GEMM SYRK", "source": "gemm_syrk-npu.jsonl", "dtype": "bfloat16", "absolute_only": true},
+  {"api": "muon_gram_ns", "summary": "Muon 五轮正交化", "shape": [128, 64], "scope": "BF16", "family": "优化器", "device": "Ascend 950", "title": "Muon Gram-NS", "source": "muon_gram_ns-npu.jsonl", "dtype": "bfloat16", "absolute_only": true},
+  {"api": "engram_mhc", "summary": "Engram 四路残差融合", "shape": [1024, 4, 3584], "scope": "BF16", "family": "Engram", "device": "Ascend 950", "title": "Engram mHC", "source": "engram_mhc-npu.jsonl", "dtype": "bfloat16", "absolute_only": true},
+  {"api": "engram_mhc_backward", "summary": "Engram 四路残差反向", "shape": [256, 4, 256], "scope": "BF16", "family": "Engram", "device": "Ascend 950", "title": "Engram mHC Backward", "source": "engram_mhc_backward-npu.jsonl", "dtype": "bfloat16", "absolute_only": true},
+  {"api": "grouped_matmul_activation_quant", "summary": "分组矩阵乘、GeLU 与 MX 量化", "shape": [256, 256], "scope": "MXFP8", "family": "MoE", "device": "Ascend 950", "title": "Grouped Matmul + GeLU + MXFP8", "source": "grouped_matmul_activation_quant-npu.jsonl", "dtype": "float8_e4m3fn", "absolute_only": true}
 ]

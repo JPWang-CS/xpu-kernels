@@ -264,7 +264,9 @@ std::vector<torch::Tensor> engram_mhc(
         + "\n#define XPU_ENGRAM_MHC_HAS_BLOCK_NORM " + (has_block_norm ? "1" : "0")
         + "\n#include <xpu_kernels/engram_mhc/kernel.hpp>\n";
 
-    const auto kernel = runtime.compile(name, source, {.extra_bisheng_flags = {"-mllvm", "-cce-aicore-dcci-before-kernel-end=false"}});
+    // Keep the compiler's end-of-kernel cache maintenance. Consecutive eager
+    // launches may reuse the argument area with different GM addresses.
+    const auto kernel = runtime.compile(name, source);
     void* block_post_gamma_ptr = has_block_norm ? inputs[10].data_ptr() : nullptr;
     launch_resident(kernel, active_aic,
         residual_in.data_ptr(),

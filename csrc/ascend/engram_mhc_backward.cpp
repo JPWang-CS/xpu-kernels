@@ -193,7 +193,9 @@ std::vector<torch::Tensor> engram_mhc_backward(std::vector<torch::Tensor> inputs
         "#define XPU_ENGRAM_MHC_BACKWARD_KERNEL " + name +
         "\n#define XPU_ENGRAM_MHC_BACKWARD_MODE " + std::to_string(mode) + "U" +
         "\n#include <xpu_kernels/engram_mhc_backward/kernel.hpp>\n";
-    const auto kernel = runtime.compile(name, source, {.extra_bisheng_flags = {"-mllvm", "-cce-aicore-dcci-before-kernel-end=false"}});
+    // Keep the compiler's end-of-kernel cache maintenance. Consecutive eager
+    // launches may reuse the argument area with different GM addresses.
+    const auto kernel = runtime.compile(name, source);
 
     void* bg_ptr = has_block_gamma ? inputs[kBlockGamma].data_ptr() : nullptr;
     void* dbg_ptr = (has_block_gamma && outputs[10].numel() > 0) ? outputs[10].data_ptr() : nullptr;

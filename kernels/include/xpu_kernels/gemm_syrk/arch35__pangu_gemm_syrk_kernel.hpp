@@ -10,7 +10,7 @@
 #ifndef PANGU_GEMM_SYRK_KERNEL_H_
 #define PANGU_GEMM_SYRK_KERNEL_H_
 
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <type_traits>
 
 #include <xpu_kernels/gemm_syrk/arch35__pangu_gemm_syrk_tiling_data.hpp>

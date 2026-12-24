@@ -12,7 +12,7 @@ def mhc_post_backward_cuda(grad_y, x, h_res, h_out, h_post, outputs=None):
     try:
         from ._tilekernels.post_cuda import mhc_post_bwd_cuda
     except ImportError as exc:
-        raise RuntimeError("GPU mHC requires tilelang>=0.1.15; install the mhc-gpu extra") from exc
+        raise RuntimeError("GPU mHC requires tilelang>=0.1.15; install xpu-kernels[gpu]") from exc
     tokens = x.numel() // (4*x.shape[-1])
     width = x.shape[-1]
     with torch.cuda.device(x.device):

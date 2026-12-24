@@ -83,16 +83,27 @@ def homepage(snapshot=None):
             label = f"**{family}**" if i == 0 else ""
             directory.append(f"| {label} | [`{api}`]({doc}/README.md) | "
                              f"[{entry['summary']}]({doc}/optimization.md) | {entry.get('device', '—')} |")
-    sections = ["## 算子目录", "点击接口查看输入约束和示例，点击功能查看内核设计。目标设备表示实现面向的平台。",
-                "\n".join(directory)]
+    sections = ['<a id="benchmarks"></a>', "## 性能实测"]
     measured = [entry for entry in entries if "result" in entry]
+    if any(e.get("featured") for e in measured):
+        sections.append("![Ascend 950DT 上的 RMSNorm 与 mHC Post Backward 耗时对比](docs/assets/benchmark-featured.png)")
     if measured:
-        sections.extend(['<a id="benchmarks"></a>', "## 性能实测"])
-        if any(e.get("featured") for e in measured):
-            sections.append("![典型输入下的原生与优化耗时](docs/assets/benchmark-featured.png)")
         sections.extend([overview(measured, [entry["api"] for entry in measured]),
-                         "同一输入和计时条件下，按耗时中位数选择一个实现。Event 计整次调用，Kernel 计设备内核。"
-                         "[复现方法](docs/benchmarking.md) · [全部验证状态](docs/operators/README.md)"])
+                         "Event 记录流上一次调用的耗时，Kernel 仅统计设备内核。"
+                         "加速比按同一行的耗时中位数计算。[复现方法](docs/benchmarking.md)"])
+    standalone = [item for item in entries if "absolute_us" in item]
+    if standalone:
+        table = ["| 算子 | 输入规模 | 数据类型 | Event 中位数 |",
+                 "| :--- | :--- | :--- | ---: |"]
+        for item in standalone:
+            shape = item.get("workload") or "×".join(map(str, item["shape"]))
+            table.append(f"| [{item['title']}](results/benchmarks/{item['source']}) | {shape} "
+                         f"| {item['scope']} | **{item['absolute_us']:.2f} μs** |")
+        sections.extend(["### Ascend 950DT · DeepJIT 单次调用", "\n".join(table),
+                         "固定输入通过数值检查后预热 20 次，再测 10 批，每批 50 次。"
+                         "点击算子名查看原始样本和误差。这些用例仅报告绝对延迟。"])
+    sections.extend(['<a id="operators"></a>', "## 算子目录", "\n".join(directory),
+                     "[所有接口与验证状态](docs/operators/README.md)　·　[测试与性能分析](docs/benchmarking.md)"])
     return "\n\n".join(sections)
 
 

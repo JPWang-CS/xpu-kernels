@@ -10,7 +10,7 @@
 
 #pragma once
 #include <type_traits>
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 
 __aicore__ inline int CubeTile(int m, int n) { return m % 256 == 0 && n % 256 == 0 ? 256 : 128; }
 

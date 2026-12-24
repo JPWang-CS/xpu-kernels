@@ -11,7 +11,7 @@
 #pragma once
 
 #include <xpu_kernels/engram_mhc_backward/device.hpp>
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 
 #ifndef XPU_ENGRAM_MHC_BACKWARD_KERNEL
 #define XPU_ENGRAM_MHC_BACKWARD_KERNEL xpu_engram_mhc_backward_bf16

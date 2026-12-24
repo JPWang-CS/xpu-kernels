@@ -35,7 +35,9 @@ def inspect_environment(backend: str = "all") -> dict:
         "python": sys.version.split()[0],
         "platform": sys.platform,
         "torch_installed": _spec("torch"),
+        "ninja": shutil.which("ninja"),
         "triton": _spec("triton"),
+        "tilelang": _spec("tilelang"),
         "torch_npu": _spec("torch_npu"),
         "cxx": configured_cxx or shutil.which("c++") or shutil.which("g++"),
         "cxx_resolved": resolved_cxx,
@@ -48,11 +50,15 @@ def inspect_environment(backend: str = "all") -> dict:
         "project_root": str(Path(__file__).resolve().parents[2]),
     }
     missing = []
+    if not result["ninja"]:
+        missing.append("ninja")
     if backend in ("all", "gpu"):
         if not result["torch_installed"]:
             missing.append("torch")
         if not result["triton"]:
             missing.append("triton")
+        if not result["tilelang"]:
+            missing.append("tilelang (install xpu-kernels[gpu])")
         if backend == "gpu" and not result["nvcc"]:
             missing.append("NVCC (CUDA C++ backend)")
         if backend == "gpu" and result["cxx_resolved"] is None:
@@ -71,6 +77,7 @@ def inspect_environment(backend: str = "all") -> dict:
                     missing.append("CUDA device")
             except Exception as exc:
                 result["cuda_probe_error"] = str(exc)
+                missing.append("working CUDA runtime")
     if backend in ("all", "npu"):
         if not result["torch_installed"]:
             missing.append("torch")
@@ -92,6 +99,7 @@ def inspect_environment(backend: str = "all") -> dict:
                     missing.append("NPU device")
             except Exception as exc:
                 result["npu_probe_error"] = str(exc)
+                missing.append("working NPU runtime")
         if backend == "npu" and not (result["ascend_home_path"] or result["ascend_toolkit_home"]):
             missing.append("ASCEND_HOME_PATH or ASCEND_TOOLKIT_HOME")
         if backend == "npu" and not result["bisheng"]:

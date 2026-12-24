@@ -14,8 +14,8 @@
  */
 #pragma once
 
-#include "tensor_api/tensor.h"
-#include "kernel_operator.h"
+#include <tensor_api/tensor.h>
+#include <kernel_operator.h>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__tile__arch35__scale_mx_bias.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__tile__tile_trait.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__common_utils.hpp>

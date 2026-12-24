@@ -12,6 +12,7 @@ gemm_syrk(a, *, c=None, alpha=1.0, beta=0.0, transpose_a=False)
 
 ```bash
 python -m xpu_kernels.cli test --device npu --operator gemm_syrk
+python -m xpu_kernels.cli bench --device npu --operator gemm_syrk --warmup 20 --batches 10 --iterations-per-batch 50
 ```
 
 [优化设计与验证范围](optimization.md)

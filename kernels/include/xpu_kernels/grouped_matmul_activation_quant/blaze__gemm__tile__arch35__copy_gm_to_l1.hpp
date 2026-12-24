@@ -14,7 +14,7 @@
  */
 #pragma once
 
-#include "tensor_api/tensor.h"
+#include <tensor_api/tensor.h>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__common_utils.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__layout_utils.hpp>
 

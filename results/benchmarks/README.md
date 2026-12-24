@@ -45,3 +45,8 @@ measurements use their own records. Per-case output evidence is retained, and
 long-output failure. These rows remain outside the operator historical-best
 matcher; `precision_21=NOT_RUN` records the current acceptance state.
 The homepage converts selected durations to seconds with the shared renderer.
+
+
+## DeepJIT 固定输入
+
+文件名为 `<api>-npu.jsonl`，记录类型为 `deepjit_operator_smoke_bench`。每条记录包括输入形状、运行环境、非默认流逐输出误差和 10 批 Event 单次耗时。首页使用 `latency_us_samples` 的中位数。缺少原生对照时不计算加速比。具体输入和验证边界见[各算子说明](../../docs/operators/README.md)。

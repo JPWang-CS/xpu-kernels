@@ -15,14 +15,14 @@
 
 #pragma once
 
-#include "kernel_basic_intf.h"
+#include <kernel_basic_intf.h>
 
-#include "interface/reg_compute/kernel_reg_compute_utils.h"
+#include <interface/reg_compute/kernel_reg_compute_utils.h>
 
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__epilogue__block__block_epilogue_types.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__common_utils.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__layout_utils.hpp>
-#include "tensor_api/tensor.h"
+#include <tensor_api/tensor.h>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__epilogue__tile__compute.hpp>
 
 namespace Blaze {

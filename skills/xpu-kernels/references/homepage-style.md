@@ -1,6 +1,6 @@
 # Homepage structure and charts
 
-The README starts with all APIs grouped by family and target device, followed by measured results and a quick start. Each API appears once in the directory. Only measured APIs enter the performance section. The complete operator index also lists pending APIs. The homepage includes a shared figure with at most two featured operators. Use tools/operator_catalog.json for the representative shape and eligible implementations. Keep the lowest median under matched conditions. Retain the full figures on the operator pages. The artwork and chart renderers keep product identity separate from measured values. All chart values come from benchmark JSONL records; the source data remains unchanged during rendering.
+Lead with measured comparisons, then absolute Event medians for verified fixed cases without a baseline. Follow with APIs grouped by family and target device and a quick start. Each API appears once in the directory. Only measured APIs enter the performance section. The complete operator index also lists pending APIs. The homepage includes a shared figure with at most two featured operators. Use tools/operator_catalog.json for the representative shape and eligible implementations. Keep the lowest median under matched conditions. Retain the full figures on the operator pages. The artwork and chart renderers keep product identity separate from measured values. All chart values come from benchmark JSONL records; the source data remains unchanged during rendering.
 
 ## Performance figures
 

@@ -108,7 +108,7 @@ GPU 适配层沿用 DeepSeek TileKernels 的计算实现。上游返回 `(da, db
 在仓库根目录安装依赖。GPU 需要 mHC extra；NPU 运行前先手动 source 选定的 CANN。环境说明见[安装指南](../../getting-started.md)。
 
 ```bash
-python -m pip install -e '.[gpu,mhc-gpu,dev]'
+python -m pip install -e '.[gpu]'
 python -m xpu_kernels.cli build --backend gpu --operator mhc_post_backward
 python -m xpu_kernels.cli test --device cuda --operator mhc_post_backward
 ```

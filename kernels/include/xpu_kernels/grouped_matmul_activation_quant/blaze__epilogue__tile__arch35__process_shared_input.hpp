@@ -15,11 +15,11 @@
 #pragma once
 
 #include <cstdint>
-#include "kernel_basic_intf.h"
-#include "reg_compute/kernel_reg_compute_intf.h"
+#include <kernel_basic_intf.h>
+#include <reg_compute/kernel_reg_compute_intf.h>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__buffer_manager.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__common_utils.hpp>
-#include "tensor_api/tensor.h"
+#include <tensor_api/tensor.h>
 
 namespace Blaze::Epilogue::Tile {
 

@@ -9,8 +9,8 @@
  */
 
 #pragma once
-#include "kernel_operator.h"
-#include "kernel_struct_fixpipe.h"
+#include <kernel_operator.h>
+#include <kernel_struct_fixpipe.h>
 
 namespace Fp8Panels {
 using namespace AscendC;

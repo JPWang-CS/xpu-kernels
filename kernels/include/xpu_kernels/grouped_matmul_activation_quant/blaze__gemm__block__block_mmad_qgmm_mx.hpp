@@ -15,9 +15,9 @@
 
 #pragma once
 
-#include "kernel_basic_intf.h"
+#include <kernel_basic_intf.h>
 
-#include "tensor_api/tensor.h"
+#include <tensor_api/tensor.h>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__common_utils.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__policy__dispatch_policy.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__block__block_mmad_decl.hpp>
@@ -64,8 +64,10 @@ public:
     static constexpr bool IS_MX_A8W4 = IsFp8E4M3FN<AType>() && IsFp4E2M1<BType>() && IsNdExtLayout<LayoutA>() &&
                                        IsZnLayout<LayoutB>() && IsScaleBDnLayout<LayoutScaleB>();
     using ScaleBType = MxScaleType<BType>;
-    using ScaleBLayoutC0 = AscendC::Std::conditional_t<IsHif4<BType>(), asc::te::c0_element_half,
-                                                       AscendC::Std::Int<SCALE_C0>>;
+    // The standalone 950 kernel instantiates only E4M3FN. CANN 9.2 lacks the
+    // HiFloat4 half-C0 tag and must not parse an unused type in conditional_t.
+    static_assert(IsFp8E4M3FN<BType>(), "only MXFP8 E4M3FN weights are supported");
+    using ScaleBLayoutC0 = AscendC::Std::Int<SCALE_C0>;
     static_assert(DOUBLE_BUFFER_COUNT == 2, "QGMM MX block mmad only supports double buffer.");
     static constexpr uint64_t SCALE_K_PAIR_SIZE = 2;
     static constexpr uint64_t SCALE_N_BLOCK = 16;

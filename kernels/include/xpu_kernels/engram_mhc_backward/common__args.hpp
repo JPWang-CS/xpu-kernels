@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 
 // Device-side ABI shared by both projection types.
 // The optional block-post gamma input is deliberately placed after delta so

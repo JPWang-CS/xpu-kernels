@@ -20,7 +20,7 @@
 #define GMMAQ_A5_RATIO_PROBE 0
 #endif
 
-#include "kernel_basic_intf.h"
+#include <kernel_basic_intf.h>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__epilogue__block__block_epilogue_compat.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__epilogue__block__block_epilogue_empty.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__block__block_scheduler_gmm_swat_with_tail_split.hpp>
@@ -29,11 +29,11 @@
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__sync.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__utils__layout_utils.hpp>
 #include <xpu_kernels/grouped_matmul_activation_quant/blaze__gemm__kernel__kernel_universal_decl.hpp>
-#include "tensor_api/tensor.h"
+#include <tensor_api/tensor.h>
 #if GMMAQ_A5_RATIO_PROBE && defined(GMMAQ_A5_1TO1_BASELINE) && GMMAQ_A5_1TO1_BASELINE && \
     defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3510)
-#include "c_api/utils/sys_var.h"
-#include "tensor_api/utils/print.h"
+#include <c_api/utils/sys_var.h>
+#include <tensor_api/utils/print.h>
 #endif
 
 namespace Blaze {

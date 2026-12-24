@@ -12,7 +12,7 @@
 
 #include <cstdint>
 #include <type_traits>
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <xpu_kernels/gemm_syrk/arch35__pangu_gemm_syrk_kernel.hpp>
 
 #if !defined(XPU_GEMM_SYRK_KERNEL) || !defined(XPU_GEMM_SYRK_TYPE) || !defined(XPU_GEMM_SYRK_MODE)

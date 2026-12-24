@@ -12,7 +12,7 @@
 
 #include <cstdint>
 
-#include "tensor_api/tensor.h"
+#include <tensor_api/tensor.h>
 
 namespace Blaze::Epilogue::Block {
 

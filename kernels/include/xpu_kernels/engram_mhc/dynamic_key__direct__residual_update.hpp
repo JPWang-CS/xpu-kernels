@@ -9,7 +9,7 @@
  */
 
 #pragma once
-#include "kernel_operator.h"
+#include <kernel_operator.h>
 #include <xpu_kernels/engram_mhc/common__residual_front.hpp>
 #include <xpu_kernels/engram_mhc/dynamic_key__direct__workspace_layout.hpp>
 #include <xpu_kernels/engram_mhc/common__vector_primitives.hpp>

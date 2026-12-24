@@ -4,7 +4,7 @@
 
 ## 环境要求
 
-需要 Python 3.10+、PyTorch、Ninja，以及与目标设备相匹配的工具链。GPU mHC 使用 TileLang；项目的 `mhc-gpu` extra 安装 TileLang 0.1.15 或兼容版本。建议在项目私有 Python 环境中安装，已有满足要求的 PyTorch 环境可保留其版本。
+需要 Python 3.10+、PyTorch、Ninja，以及与目标设备相匹配的工具链。GPU 依赖组统一安装 PyTorch ≥ 2.13、Triton 与 TileLang ≥ 0.1.15 且 < 0.2。NPU 使用与 CANN 配套的 PyTorch 和 torch_npu。请按平台使用独立环境。开发测试可额外选择 `dev`。
 
 | 目标设备 | 运行与构建依赖 |
 |---|---|
@@ -23,12 +23,14 @@ cd xpu-kernels
 ### NVIDIA GPU
 
 ```bash
-python -m pip install -e '.[gpu,mhc-gpu,dev]'
+python -m pip install -e '.[gpu]'
 python -m xpu_kernels.cli check-env --backend gpu
 python -m xpu_kernels.cli build --backend gpu
 python -m xpu_kernels.cli example --device cuda --operator rms_norm --shape 128x4096
 python -m xpu_kernels.cli example --device cuda --operator mhc_post_backward --shape 2x1024x4x6144
 ```
+
+默认 GPU 构建命令编译 CUDA C++ 扩展。Triton 与 TileLang 按具体输入即时编译。要预编译并执行 mHC 的示例，可运行 `python -m xpu_kernels.cli build --backend gpu --operator mhc_post_backward`。
 
 GPU RMSNorm 默认选择 CUDA C++；可在 Python API 中使用 `implementation="triton"` 选择 Triton。GPU mHC 使用 TileLang 实现。RMSNorm 的 CUDA Toolkit 路径应通过 `CUDA_HOME` 指向含 `include/cuda_runtime.h` 的完整 Toolkit 根目录。
 
@@ -37,7 +39,7 @@ GPU RMSNorm 默认选择 CUDA C++；可在 Python API 中使用 `implementation=
 先手动 source 已选定的 CANN，再从项目根目录执行：
 
 ```bash
-python -m pip install -e '.[dev]'
+python -m pip install -e .
 python -m xpu_kernels.cli check-env --backend npu
 python -m xpu_kernels.cli build --backend npu
 python -m xpu_kernels.cli example --device npu --operator rms_norm --shape 128x4096
@@ -88,4 +90,4 @@ SYRK、Muon Gram-NS、Engram mHC 前反向和分组矩阵乘量化使用仓内 A
 python -m xpu_kernels.cli test --device npu --operator gemm_syrk
 ```
 
-设备冒烟检查在非默认流运行固定输入，与独立参考按 rtol 0.05、atol 0.02 比较。完整精度和性能仍需单独验收。
+`test` 在非默认流检查固定输入和补充用例。浮点数据对照独立参考，采用 rtol 0.05、atol 0.02。MX 量化指数逐字节比较。另见[固定输入计时](benchmarking.md#独立-deepjit-算子的固定用例)。
