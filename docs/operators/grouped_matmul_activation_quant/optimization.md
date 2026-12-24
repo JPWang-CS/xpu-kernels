@@ -3,18 +3,18 @@
 <!-- BEGIN kernel-matrix -->
 ## Ascend 950DT · MXFP8
 
-PyTorch 在设备端展开 NZ 权重和 E8M0 指数，按两个等长专家做 BF16 批量矩阵乘、GeLU 和分块量化。仅比较这组等长输入，包含布局和精度转换开销，不能据此推断与原生 MXFP8 分组算子的差距。
+对照 CANN 的 `cann_ops_transformer.grouped_matmul_activation_quant`，两端使用相同 MXFP8 输入、非转置 NZ 权重和 E8M0 指数，包含 GeLU 与 MXFP8 输出量化。权重预打包在测量前完成。两组均为两个等长专家。
 
-| 输入规模 | PyTorch (μs) | XPU (μs) | 加速比 |
+| 输入规模 | CANN (μs) | XPU (μs) | 加速比 |
 | :--- | ---: | ---: | ---: |
-| 4096×3584 · N=3584 · E=2 | 692.28 | 140.60 | 4.92× |
-| 4096×7168 · N=4608 · E=2 | 1483.80 | 369.64 | 4.01× |
+| 4096×3584 · N=3584 · E=2 | 146.04 | 140.49 | 1.04× |
+| 4096×7168 · N=4608 · E=2 | 338.96 | 371.05 | 0.91× |
 
 固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。
 
-[小尺寸回归数据](../../../results/benchmarks/grouped_matmul_activation_quant-paired.jsonl)
+[旧版小尺寸回归数据](../../../results/benchmarks/grouped_matmul_activation_quant-paired.jsonl)
 
-[逐次样本与精度](../../../results/benchmarks/grouped_matmul_activation_quant-model.jsonl) · [复现方法](../../benchmarking.md#模型尺寸)
+[逐次样本与精度](../../../results/benchmarks/grouped_matmul_activation_quant-model.jsonl) · [复现方法](../../benchmarking.md#cann-分组矩阵乘激活量化)
 <!-- END kernel-matrix -->
 
 [主机端](../../../csrc/ascend/grouped_matmul_activation_quant.cpp) 按 L1 和 UB 容量选择矩阵分块。[设备端](../../../kernels/include/xpu_kernels/grouped_matmul_activation_quant/kernel.hpp) 使用分组调度，Cube 计算 MXFP8 矩阵乘，Vector 执行 GeLU 和动态量化。仅提供非转置权重、scale_alg=0 这一条接口。

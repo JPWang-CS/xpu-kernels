@@ -57,4 +57,6 @@ The homepage converts selected durations to seconds with the shared renderer.
 
 ## 同卡对照
 
-首页按 [算子清单](../../tools/operator_catalog.json) 选择记录。RMSNorm 与 mHC Post Backward 对照 CANN。其它算子使用 `*-paired.jsonl` 或 `*-model.jsonl`，同一进程内先测 PyTorch 再测本库。每条记录含设备任务序列、各调用分隔符的 CSV 行号、逐次耗时、误差与环境。训练算子的小尺寸与尾块用例仅保留在回归记录中。详见[模型尺寸与方法](../../docs/benchmarking.md#模型尺寸)。
+首页按 [算子清单](../../tools/operator_catalog.json) 选择记录。RMSNorm 与 mHC Post Backward 对照 CANN。其它算子使用 `*-paired.jsonl` 或 `*-model.jsonl`，同一进程内先测基线再测本库。实际执行的 CANN 原生算子和单算子拼接分别标注。每条记录含设备任务序列、各调用分隔符的 CSV 行号、逐次耗时、误差与环境。训练算子的小尺寸与尾块用例仅保留在回归记录中。详见[模型尺寸与方法](../../docs/benchmarking.md#模型尺寸)。
+
+分组量化的 `grouped_matmul_activation_quant-model.jsonl` 包含 CANN 原生与本库的同卡记录。`grouped_matmul_activation_quant-paired.jsonl` 是此前的 BF16 展开拼接实验，仅保留用于回归，不用于当前性能展示。

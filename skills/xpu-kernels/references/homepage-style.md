@@ -1,6 +1,6 @@
 # Homepage structure and charts
 
-Start with a minimal example and link both platform guides. Keep the featured comparison and a single table with operator, typical input, baseline type, baseline and library times, and speedup. Link the API from the name and the optimization guide from the ratio. Use one representative workload per API, selected from real model sizes before comparing performance. Preserve small boundary tests as regression evidence. Report slowdowns for model workloads. Use measured device kernel durations for both sides and identify generic PyTorch compositions explicitly. Never turn the winning baseline into a library timing.
+Start with a minimal example and link both platform guides. Keep the featured comparison and a single table with operator, typical input, baseline type, baseline and library times, and speedup. Link the API from the name and the optimization guide from the ratio. Use one representative workload per API, selected from real model sizes before comparing performance. Preserve small boundary tests as regression evidence. Report slowdowns for model workloads. Use measured device kernel durations for both sides and prefer a matching CANN operator. Only use a composition of individual device operators when no equivalent native API covers the workload. Identify the actual execution path in the table. Never turn the winning baseline into a library timing.
 
 ## Performance figures
 

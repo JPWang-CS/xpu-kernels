@@ -64,6 +64,29 @@ class HomepageGenerationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fixed_case_latency(entry, dict(row, **changes))
 
+    def test_cannot_relabel_composed_baseline(self):
+        from homepage_catalog import validate_baseline
+        entry = dict(api="example", baseline="torch", baseline_label="单算子拼接")
+        rows = [dict(implementation="torch", kernel_sequence=["Cast", "Gather"])]
+        validate_baseline(entry, rows)
+        with self.assertRaises(ValueError):
+            validate_baseline(dict(entry, baseline_label="CANN"), rows)
+        with self.assertRaises(ValueError):
+            validate_baseline(entry, [dict(implementation="torch", kernel_sequence=["MatMulV3"])])
+
+    def test_grouped_native_evidence_required(self):
+        import json
+        entries, _ = catalog()
+        item = next(e for e in entries if e["api"] == "grouped_matmul_activation_quant")
+        self.assertEqual(item["baseline"], "native")
+        path = ROOT / "results/benchmarks" / item["source"]
+        rows = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
+        for row in rows:
+            if row["implementation"] == "native":
+                row["kernel_sequence"] = ["Cast", "BatchMatMulV3", "Gelu"]
+        with self.assertRaisesRegex(ValueError, "expected CANN"):
+            select_best(item, rows)
+
     def test_export_and_feature_guards(self):
         entries, exports = catalog()
         for bad in [entries[1:], entries + entries[:1]]:

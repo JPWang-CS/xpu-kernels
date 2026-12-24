@@ -5,13 +5,13 @@
 
 PyTorch 直接使用前向缓存，按链式法则计算各输入梯度，不计前向重算。未启用可选的 4H 归一化。
 
-| 输入规模 | PyTorch (μs) | XPU (μs) | 加速比 |
+| 输入规模 | 单算子拼接 (μs) | XPU (μs) | 加速比 |
 | :--- | ---: | ---: | ---: |
 | 1024×4×3584 · K=3840 | 2965.11 | 653.44 | 4.54× |
 
 固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。
 
-[小尺寸回归数据](../../../results/benchmarks/engram_mhc_backward-paired.jsonl)
+[旧版小尺寸回归数据](../../../results/benchmarks/engram_mhc_backward-paired.jsonl)
 
 [逐次样本与精度](../../../results/benchmarks/engram_mhc_backward-model.jsonl) · [复现方法](../../benchmarking.md#模型尺寸)
 <!-- END kernel-matrix -->

@@ -137,10 +137,16 @@ def capture(api, output, paired, model):
     with torch.no_grad(), (output / "cases.jsonl").open("x", encoding="utf-8") as f:
         warmup, samples = (4, 50) if model and api == "gemm_syrk" else (WARMUP, SAMPLES)
         for values, expected in (model_cases(api) if model else cases(api)):
-            args = tuple(v.to("npu") if isinstance(v, torch.Tensor) else v for v in values)
+            device_args = tuple(v.to("npu") if isinstance(v, torch.Tensor) else v for v in values)
             methods = ("native", "optimized") if api == "rms_norm" else ("optimized",)
-            for impl in (("torch", "optimized") if paired else methods):
-                fn = getattr(import_module("._profile_baselines", __package__), api) if impl == "torch" else optimized
+            reference = "native" if api == "grouped_matmul_activation_quant" else "torch"
+            for impl in ((reference, "optimized") if paired else methods):
+                args, fn = device_args, optimized
+                if paired and impl == reference:
+                    module = import_module("._profile_baselines", __package__)
+                    fn = getattr(module, api)
+                    if api == "grouped_matmul_activation_quant":
+                        args = module.prepare_grouped_native(values, device_args)
                 kw = {"implementation": impl} if api == "rms_norm" else {}
                 errors = check(api, fn(*args, **kw), expected)
                 torch.npu.synchronize()
@@ -161,6 +167,8 @@ def capture(api, output, paired, model):
                            torch=torch.__version__, runtime=dict(cann=_cann_version(), torch_npu=torch_npu.__version__),
                            correctness=dict(status="PASS", scope="fixed input", outputs=errors),
                            warmup_iterations=warmup, measured_iterations=samples)
+                if paired and impl == "native":
+                    row["native_api"] = "cann_ops_transformer.grouped_matmul_activation_quant"
                 print(json.dumps(row, allow_nan=False), file=f, flush=True)
                 print("PROFILE_OK", api, impl, row["shape"], flush=True)
 
@@ -171,7 +179,7 @@ def main():
     parser.add_argument("--operator", choices=APIS, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--model", action="store_true", help="Use network-size inputs for paired profiling")
-    parser.add_argument("--paired", action="store_true", help="Include fixed-shape PyTorch baseline")
+    parser.add_argument("--paired", action="store_true", help="Include matched native or composed baseline")
     parser.add_argument("--capture", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     output = args.output.resolve()

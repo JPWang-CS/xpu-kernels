@@ -165,6 +165,21 @@ Muon 非方阵的内核用时包含输出转置，行数小于列数时还包含
 
 ## 同卡配对测量
 
+先核对目标设备上标准 CANN 的公开接口、版本和输出合同。能完成同一工作时优先使用原生实现，缺少 Python 包、调用失败或数值不一致均需排查。仅在当前环境未找到能完成相同计算的原生接口时，使用同设备单算子拼接。标签以实际执行路径为准，调用语言与算子来源分开记录。
+
+| 算子 | 对照依据 |
+| --- | --- |
+| RMSNorm、mHC Post Backward | CANN 原生 RMSNorm、MhcPostBackward，后者返回四路梯度。 |
+| GEMM SYRK | 当前测量只做完整自乘。PyTorch 的 `a @ a.mT` 实际下发一个 CANN MatMulV3 或 BatchMatMulV3，未计入残差。 |
+| Grouped MM + GeLU + MXFP8 | [CANN 9.2 接口](https://www.hiascend.com/en-sg/document/detail/en/CANNCommunityEdition/920/API/aolapi/context/ops-transformer/torchapi_grouped_matmul_activation_quant.md) 同时返回量化值和共享指数。 |
+| Quant Payload | 逐行量化后还要打包活动位、专家编号和 scale，普通动态量化没有这些输出。 |
+| Send Slots、Owner Combine | 按本地固定槽位填零或按来源选取后加权，不能把包含跨卡通信的分发或合并算子直接当成基线。 |
+| Muon Gram-NS | 归一化后按相同系数迭代五轮，单次矩阵乘只覆盖其中一步。 |
+| Engram mHC 正反向 | 包含投影、门控、归一化和残差。单独的 mHC Post 或 Engram 查表不覆盖整条计算，反向复用前向缓存。 |
+
+以上六个拼接算子通过 PyTorch Eager 调用设备端基础算子。若新版本提供等价融合接口，先重新配对采集，再替换展示记录。
+
+
 使用新目录，沿用上面的 NPU 构建命令。将 gemm_syrk 换成其他训练或 MoE 算子可测对应组合基线。每个实现先对照同一份 CPU 参考并预热，再用独立的 Sin 任务分隔连续调用。统计每次调用中所有计算内核的 Task Duration 之和，排除分隔任务和主机间隙。
 
 ```bash
@@ -184,3 +199,12 @@ python tools/extract_paired.py --model runs/model/gemm_syrk
 发布模型矩阵时，在清单中设置 `model: true` 并选择 `<api>-model.jsonl`。提取器和主页生成器都核对全部预期尺寸，缺少任一组时停止。小矩阵、尾块和其它回归用例保留在单独的 `*-paired.jsonl` 中。MoE 的 16 个 token 是固定容量解码接口的实际规格。
 
 组合基线使用 PyTorch Eager 在同卡运行，不包含 CPU 参考值计算。设备耗时为单次调用窗口内所有计算任务的时长之和，不包含调度间隙、数据准备、编译和通信。它不能直接换算成模型吞吐收益。对照步骤见[基线实现](../src/xpu_kernels/_profile_baselines.py)。
+
+### CANN 分组矩阵乘激活量化
+
+在已有匹配版本的 cann_ops_transformer 环境中手动加载 CANN，并清空自定义算子覆盖路径。基线与本库都用非转置 NZ、MXFP8、gelu_tanh、累计行尾和 scale_alg=0。权重预打包在采集区间外完成。原生调用失败时停止，不能直接用 BF16 展开实现代替。
+
+```bash
+python -m xpu_kernels.profile_matrix --paired --model --operator grouped_matmul_activation_quant --output runs/model/grouped_matmul_activation_quant
+python tools/extract_paired.py --model runs/model/grouped_matmul_activation_quant
+```

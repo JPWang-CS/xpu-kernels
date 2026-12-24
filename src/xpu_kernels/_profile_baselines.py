@@ -84,18 +84,30 @@ def engram_mhc_backward(x, out, post, res, mem, kw, vw, kg, qg, pg, dy,
             dpg.sum((0, 1)), x.new_empty(0, dtype=torch.float32))
 
 
+def prepare_grouped_native(values, args):
+    """Reconstruct the logical matrix once and prepack the same NZ inputs for CANN."""
+    import os
+    import torch_npu
+    import cann_ops_transformer
+    if os.environ.get("ASCEND_CUSTOM_OPP_PATH"):
+        raise RuntimeError("disable custom operator overlays for CANN profiling")
+    x, groups, _, ws, xs = args
+    weight = values[2]
+    e, blocks, tiles, _, _ = weight.shape
+    dense = weight.permute(0, 2, 3, 1, 4).reshape(e, tiles * 16, blocks * 32)
+    torch_npu.npu.config.allow_internal_format = True
+    nz = torch_npu.npu_format_cast(dense.to("npu"), 29)
+    if torch_npu.get_npu_format(nz) != 29:
+        raise RuntimeError("CANN requires NZ weights")
+    return x, groups, nz, ws.view(torch.int8), xs.view(torch.int8)
+
+
 def grouped_matmul_activation_quant(x, group_list, weight, weight_scale, x_scale):
-    # Published matrix uses equal-sized experts. Decode NZ and E8M0 on device.
-    m, k = x.shape
-    e, blocks = weight.shape[:2]
-    n = blocks * 32
-    a = x.bfloat16().view(m, k // 32, 32)
-    a = a * torch.exp2(x_scale.float().view(m, -1, 1) - 127).bfloat16()
-    w = weight.bfloat16().permute(0, 2, 3, 1, 4).reshape(e, k // 32, 32, n)
-    w = w * torch.exp2(weight_scale.transpose(2, 3).float().reshape(e, -1, 1, n) - 127).bfloat16()
-    z = torch.bmm(a.view(e, m // e, k), w.view(e, k, n)).view(m, n)
-    blocks = torch.nn.functional.gelu(z, approximate="tanh").float().view(m, -1, 32)
-    codes = (blocks.abs().amax(-1).log2().floor() + 119).clamp(0, 254)
-    inv = torch.where(codes == 0, 0., torch.exp2(127 - codes))
-    return ((blocks * inv.unsqueeze(-1)).clamp(-448, 448).reshape(m, n).to(x.dtype),
-            codes.byte().reshape(m, n // 64, 2))
+    import torch_npu
+    import cann_ops_transformer
+    y, scale = cann_ops_transformer.grouped_matmul_activation_quant(
+        x, group_list, [weight], [weight_scale], "gelu_tanh",
+        x_scale=x_scale, group_list_type=0, quant_mode="mx",
+        y_dtype=torch.float8_e4m3fn, round_mode="rint", scale_alg=0, dst_type_max=0.,
+        weight_scale_dtype=torch_npu.float8_e8m0fnu, x_scale_dtype=torch_npu.float8_e8m0fnu)
+    return y, scale.view(torch.uint8)

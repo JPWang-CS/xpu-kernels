@@ -40,7 +40,7 @@ Ascend 950DT 使用 msprof，NVIDIA L20X 使用 Nsight Compute。表中耗时单
 
 [950DT 样本](../../results/benchmarks/gemm_syrk-model.jsonl)
 
-| 输入 | 950DT Matmul | 950DT XPU | 加速比 |
+| 输入 | 950DT CANN 矩阵乘 | 950DT XPU | 加速比 |
 | :--- | ---: | ---: | ---: |
 | 5×2304×7168 | 979.83 | 522.83 | 1.87× |
 | 5×4608×7168 | 3556.11 | 1918.30 | 1.85× |
@@ -54,11 +54,20 @@ Ascend 950DT 使用 msprof，NVIDIA L20X 使用 Nsight Compute。表中耗时单
 | 1×3584×3584 | 221.86 | 129.02 | 1.72× |
 | 1×3584×32256 | 1925.07 | 1109.38 | 1.74× |
 
+## [Grouped MM + GeLU + MXFP8](../operators/grouped_matmul_activation_quant/optimization.md) · MXFP8
+
+[950DT 样本](../../results/benchmarks/grouped_matmul_activation_quant-model.jsonl)
+
+| 输入 | 950DT CANN | 950DT XPU | 加速比 |
+| :--- | ---: | ---: | ---: |
+| 4096×3584 · N=3584 · E=2 | 146.04 | 140.49 | 1.04× |
+| 4096×7168 · N=4608 · E=2 | 338.96 | 371.05 | 0.91× |
+
 ## [Quant Payload](../operators/fused_quant_payload/optimization.md) · BF16
 
 [950DT 样本](../../results/benchmarks/fused_quant_payload-paired.jsonl)
 
-| 输入 | 950DT PyTorch | 950DT XPU | 加速比 |
+| 输入 | 950DT 单算子拼接 | 950DT XPU | 加速比 |
 | :--- | ---: | ---: | ---: |
 | 16×2560 | 53.19 | 3.70 | 14.39× |
 
@@ -66,7 +75,7 @@ Ascend 950DT 使用 msprof，NVIDIA L20X 使用 Nsight Compute。表中耗时单
 
 [950DT 样本](../../results/benchmarks/fused_send_slots-paired.jsonl)
 
-| 输入 | 950DT PyTorch | 950DT XPU | 加速比 |
+| 输入 | 950DT 单算子拼接 | 950DT XPU | 加速比 |
 | :--- | ---: | ---: | ---: |
 | 256×2560 | 22.52 | 3.46 | 6.51× |
 
@@ -74,7 +83,7 @@ Ascend 950DT 使用 msprof，NVIDIA L20X 使用 Nsight Compute。表中耗时单
 
 [950DT 样本](../../results/benchmarks/fused_owner_combine-paired.jsonl)
 
-| 输入 | 950DT PyTorch | 950DT XPU | 加速比 |
+| 输入 | 950DT 单算子拼接 | 950DT XPU | 加速比 |
 | :--- | ---: | ---: | ---: |
 | 2×16×8×2560 | 32.59 | 3.54 | 9.21× |
 
@@ -82,7 +91,7 @@ Ascend 950DT 使用 msprof，NVIDIA L20X 使用 Nsight Compute。表中耗时单
 
 [950DT 样本](../../results/benchmarks/muon_gram_ns-model.jsonl)
 
-| 输入 | 950DT PyTorch | 950DT XPU | 加速比 |
+| 输入 | 950DT 单算子拼接 | 950DT XPU | 加速比 |
 | :--- | ---: | ---: | ---: |
 | 1792×3584 | 1029.70 | 535.48 | 1.92× |
 | 2304×7168 | 2814.36 | 1415.37 | 1.99× |
@@ -92,7 +101,7 @@ Ascend 950DT 使用 msprof，NVIDIA L20X 使用 Nsight Compute。表中耗时单
 
 [950DT 样本](../../results/benchmarks/engram_mhc-paired.jsonl)
 
-| 输入 | 950DT PyTorch | 950DT XPU | 加速比 |
+| 输入 | 950DT 单算子拼接 | 950DT XPU | 加速比 |
 | :--- | ---: | ---: | ---: |
 | 1024×4×3584 · K=3840 | 1073.84 | 406.95 | 2.64× |
 | 2048×4×3584 · K=3840 | 2397.26 | 847.95 | 2.83× |
@@ -102,15 +111,6 @@ Ascend 950DT 使用 msprof，NVIDIA L20X 使用 Nsight Compute。表中耗时单
 
 [950DT 样本](../../results/benchmarks/engram_mhc_backward-model.jsonl)
 
-| 输入 | 950DT PyTorch | 950DT XPU | 加速比 |
+| 输入 | 950DT 单算子拼接 | 950DT XPU | 加速比 |
 | :--- | ---: | ---: | ---: |
 | 1024×4×3584 · K=3840 | 2965.11 | 653.44 | 4.54× |
-
-## [Grouped MM + GeLU + MXFP8](../operators/grouped_matmul_activation_quant/optimization.md) · MXFP8
-
-[950DT 样本](../../results/benchmarks/grouped_matmul_activation_quant-model.jsonl)
-
-| 输入 | 950DT PyTorch | 950DT XPU | 加速比 |
-| :--- | ---: | ---: | ---: |
-| 4096×3584 · N=3584 · E=2 | 692.28 | 140.60 | 4.92× |
-| 4096×7168 · N=4608 · E=2 | 1483.80 | 369.64 | 4.01× |

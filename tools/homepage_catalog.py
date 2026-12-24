@@ -79,7 +79,15 @@ def select_best(entry, records):
         if not isinstance(samples, list) or not samples or any(
                 type(v) not in (int, float) or not math.isfinite(v) or v <= 0 for v in samples):
             raise ValueError(f"{api}: invalid samples")
-        if baseline == "torch":
+        if baseline == "torch" or api == "grouped_matmul_activation_quant":
+            if api == "grouped_matmul_activation_quant" and impl == baseline:
+                if (baseline != "native" or row.get("native_api") != "cann_ops_transformer.grouped_matmul_activation_quant"
+                        or row.get("kernel_sequence") != ["GroupedMatmulActivationQuant"]):
+                    raise ValueError("expected CANN grouped matmul activation quant")
+            if api == "gemm_syrk" and impl == baseline:
+                if row.get("kernel_sequence") not in (["aclnnMatmul_BatchMatMulV3Nd_BatchMatMulV3"],
+                                                      ["aclnnMatmul_MatMulV3Common_MatMulV3"]):
+                    raise ValueError("expected a single CANN MatMulV3 or BatchMatMulV3")
             warmup, count = (4, 50) if api == "gemm_syrk" and entry.get("model") else (20, 20)
             if (len(samples) != count or row.get("warmup_iterations") != warmup
                     or row.get("measured_iterations") != count or row.get("execution_mode") != "eager"
@@ -142,6 +150,25 @@ def overview(entries, exports, limit=10):
             + part(extra) + "\n\n</details>")
 
 
+def validate_baseline(entry, records):
+    """Derive the public label from the executed workload, independent of the frontend."""
+    api = entry["api"]
+    reference = entry.get("baseline", "native")
+    rows = [r for r in records if r["implementation"] == reference]
+    if not rows:
+        raise ValueError(f"{api}: no baseline samples")
+    if api == "gemm_syrk":
+        label = "CANN 矩阵乘"
+    elif reference == "native":
+        label = "CANN"
+    else:
+        if any(len(r.get("kernel_sequence", [])) < 2 for r in rows):
+            raise ValueError(f"{api}: expected a composition of device tasks")
+        label = "单算子拼接"
+    if entry.get("baseline_label", "CANN") != label:
+        raise ValueError(f"{api}: baseline label disagrees with measured route")
+
+
 def catalog():
     tree = ast.parse((ROOT / "src/xpu_kernels/__init__.py").read_text(encoding="utf-8"))
     exports, = [ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
@@ -164,6 +191,8 @@ def catalog():
                 records = [json.loads(line) for line in stream if line.strip()]
                 if any(r["operator"] != api or r["measurement_method"] not in METHODS for r in records):
                     raise ValueError(f"{api}: expected only its msprof kernel records")
+                if not entry.get("absolute_only"):
+                    validate_baseline(entry, records)
                 if entry.get("model"):
                     from extract_paired import validate_model_cases
                     validate_model_cases(api, records)
@@ -259,6 +288,8 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
         doc = f"{prefix}{api}"
         if measured_only:
             title = entry.get("title", api)
+            if api == "grouped_matmul_activation_quant":
+                shape_str = entry.get("workload", shape_str)
             link = f"[{title}]({doc}/README.md)"
             if "result" in entry:
                 label = entry.get("baseline_label", "CANN")

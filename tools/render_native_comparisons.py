@@ -91,8 +91,9 @@ def homepage(snapshot=None):
                   for dims, base, us in e.get("matrix", []) if base and us > base]
         if slower:
             detail = "、".join(f"{name} `{dims}` 为 {ratio:.2f}×" for name, dims, ratio in slower[:3])
-            sections.append(f"**有 {len(slower)} 组输入慢于基线**，其中 {detail}。")
-        sections.append("加速比 = 基线 ÷ 本库。CANN 和 Matmul 使用原生算子，PyTorch 使用 Eager 组合。"
+            sections.append(f"**慢于基线的输入**　{detail}。" if len(slower) <= 3 else
+                            f"**有 {len(slower)} 组输入慢于基线**，其中 {detail}。")
+        sections.append("加速比 = 基线 ÷ 本库。优先对照 CANN 原生算子。无等价接口时，使用同卡单算子拼接。"
                         "msprof 统计每次调用的内核耗时之和，取中位数，不含主机调度。")
         sections.append(f"[查看全部 {total} 组输入与 GPU 数据 →](docs/performance/kernel-matrix.md)"
                         "　·　[对照代码](src/xpu_kernels/_profile_baselines.py)　·　[复现实验](docs/benchmarking.md#同卡配对测量)")

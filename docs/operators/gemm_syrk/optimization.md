@@ -5,7 +5,7 @@
 
 按 B×M×K 记录 11 组输入。基线是同卡 PyTorch 的 `a @ a.mT`，两端均计算完整 BF16 输出，不带残差。数据为随机 ±1，逐元素对照 FP64 自乘舍入到 BF16 的结果。
 
-| 输入规模 | PyTorch (μs) | XPU (μs) | 加速比 |
+| 输入规模 | CANN 矩阵乘 (μs) | XPU (μs) | 加速比 |
 | :--- | ---: | ---: | ---: |
 | 5×2304×7168 | 979.83 | 522.83 | 1.87× |
 | 5×4608×7168 | 3556.11 | 1918.30 | 1.85× |
@@ -21,7 +21,7 @@
 
 固定输入通过参考值校验后预热 4 次，取后续 50 次设备内核耗时的中位数。
 
-[小尺寸回归数据](../../../results/benchmarks/gemm_syrk-paired.jsonl)
+[旧版小尺寸回归数据](../../../results/benchmarks/gemm_syrk-paired.jsonl)
 
 [逐次样本与精度](../../../results/benchmarks/gemm_syrk-model.jsonl) · [复现方法](../../benchmarking.md#模型尺寸)
 <!-- END kernel-matrix -->

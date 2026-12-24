@@ -5,7 +5,7 @@
 
 PyTorch 先归一化，再沿短边执行五轮 Newton–Schulz。自适应内核与组合实现使用同一 FP64 参考和容差。
 
-| 输入规模 | PyTorch (μs) | XPU (μs) | 加速比 |
+| 输入规模 | 单算子拼接 (μs) | XPU (μs) | 加速比 |
 | :--- | ---: | ---: | ---: |
 | 1792×3584 | 1029.70 | 535.48 | 1.92× |
 | 2304×7168 | 2814.36 | 1415.37 | 1.99× |
@@ -13,7 +13,7 @@ PyTorch 先归一化，再沿短边执行五轮 Newton–Schulz。自适应内�
 
 固定输入通过参考值校验后预热 20 次，取后续 20 次设备内核耗时的中位数。
 
-[小尺寸回归数据](../../../results/benchmarks/muon_gram_ns-paired.jsonl)
+[旧版小尺寸回归数据](../../../results/benchmarks/muon_gram_ns-paired.jsonl)
 非方阵逐次累加主内核和必要的转置内核，再取中位数。
 
 [逐次样本与精度](../../../results/benchmarks/muon_gram_ns-model.jsonl) · [复现方法](../../benchmarking.md#模型尺寸)

@@ -5,6 +5,7 @@ import csv
 from decimal import Decimal
 import json
 import math
+import re
 from pathlib import Path
 from statistics import median
 
@@ -18,7 +19,8 @@ def aggregate(api, cases, tasks):
         raise ValueError(f"{api}: incomplete pairs or unexpected marker count {len(marks)}")
     seen = set()
     for i, case in enumerate(cases):
-        impl = ("torch", "optimized")[i % 2]
+        reference = "native" if api == "grouped_matmul_activation_quant" else "torch"
+        impl = (reference, "optimized")[i % 2]
         if (case["operator"] != api or case["implementation"] != impl
                 or case["device"] != "npu" or "950DT" not in case["hardware"]
                 or case["correctness"]["status"] != "PASS" or not case["correctness"]["outputs"]
@@ -38,6 +40,14 @@ def aggregate(api, cases, tasks):
             if any(r["Task Type"] not in {"AI_CORE", "AI_VECTOR_CORE", "MIX_AIC", "MIX_AIV"} for r in group):
                 raise ValueError(f"{api}: unexpected task type, check for fallback")
             names = [r["Op Name"] for r in group]
+            if impl == "native":
+                # msprof may prefix the fused task with the preceding API or a generated suffix.
+                if (len(group) != 1 or group[0]["Task Type"] != "MIX_AIC"
+                        or not re.fullmatch(r"GroupedMatmulActivationQuant(?:_[0-9a-f]+_[0-9]+)?",
+                                            group[0]["OP Type"])
+                        or case.get("native_api") != "cann_ops_transformer.grouped_matmul_activation_quant"):
+                    raise ValueError("expected exactly one CANN GroupedMatmulActivationQuant task")
+                names = ["GroupedMatmulActivationQuant"]
             if not names or (pattern is not None and names != pattern):
                 raise ValueError(f"{api}: unstable task sequence {names}")
             pattern = names

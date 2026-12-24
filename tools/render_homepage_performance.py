@@ -25,7 +25,7 @@ def main():
     matrix = path.parent / "docs/performance/kernel-matrix.md"
     updates.append((matrix, matrix.read_text(encoding="utf8") if matrix.exists() else None, kernel_matrix(entries)))
     for item in entries:
-        if "absolute_us" not in item and item.get("baseline") != "torch":
+        if "absolute_us" not in item and not item.get("comparison"):
             continue
         doc = index.parent / item["api"] / "optimization.md"
         old = doc.read_text(encoding="utf-8")
@@ -34,7 +34,7 @@ def main():
             raise ValueError(f"Missing kernel matrix markers in {doc}")
         lines = [begin, f"## Ascend 950DT · {item['scope']}", ""]
         if "result" in item:
-            lines.extend([item["comparison"], "", "| 输入规模 | PyTorch (μs) | XPU (μs) | 加速比 |",
+            lines.extend([item["comparison"], "", f"| 输入规模 | {item['baseline_label']} (μs) | XPU (μs) | 加速比 |",
                           "| :--- | ---: | ---: | ---: |"])
             for shape, base, us in item["matrix"]:
                 lines.append(f"| {shape} | {base:.2f} | {us:.2f} | {base/us:.2f}× |")
@@ -45,13 +45,15 @@ def main():
         warmup, count = (4, 50) if item["api"] == "gemm_syrk" and item.get("model") else (20, 20)
         lines.extend(["", f"固定输入通过参考值校验后预热 {warmup} 次，取后续 {count} 次设备内核耗时的中位数。"])
         if item.get("model"):
-            lines.extend(["", f"[小尺寸回归数据](../../../results/benchmarks/{item['api']}-paired.jsonl)"])
+            lines.extend(["", f"[旧版小尺寸回归数据](../../../results/benchmarks/{item['api']}-paired.jsonl)"])
         if item["api"] == "muon_gram_ns":
             lines.append("非方阵逐次累加主内核和必要的转置内核，再取中位数。")
         lines.extend(["", f"[逐次样本与精度](../../../results/benchmarks/{item['source']}) · "
                       "[复现方法](../../benchmarking.md#ascend-内核采集矩阵)", end])
         if "result" in item:
             anchor = "#模型尺寸" if item.get("model") else "#同卡配对测量"
+            if item["api"] == "grouped_matmul_activation_quant":
+                anchor = "#cann-分组矩阵乘激活量化"
             lines[-2] = lines[-2].replace("#ascend-内核采集矩阵", anchor)
         updates.append((doc, old, old.split(begin)[0] + "\n".join(lines) + old.split(end)[1]))
     for target, old, new in updates:
