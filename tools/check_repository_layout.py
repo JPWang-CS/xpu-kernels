@@ -32,13 +32,28 @@ def check(root: Path = ROOT) -> list[str]:
             extra = {p.name for p in document_dir.glob("*.md")} - {"README.md", "optimization.md"}
             if extra:
                 errors.append(f"operator docs use README.md and optimization.md: {op}: {sorted(extra)}")
-        implementations = list((package / "backends").glob(f"{op}_*.py"))
+        implementations = [p for p in (package / "backends").glob(f"{op}_*.py")
+                           if p.stem.rsplit("_", 1)[0] == op]
         if not implementations:
             errors.append(f"no backend for {op}")
         for path in implementations:
             backend = path.stem[len(op) + 1:]
-            if backend not in ("cuda", "triton", "ascend"):
+            if backend not in ("cuda", "triton", "ascend", "omni"):
                 errors.append(f"unexpected backend name: {path.name}")
+            if backend == "omni":
+                vendor = root / "third-party/omni-ops"
+                base = vendor / "training/ascendc"
+                name = "pangu_" + op
+                components = ("op_api/aclnn_" + name + ".cpp", "op_kernel/" + name + ".cpp",
+                              "op_host/" + name + "_def.cpp", "CMakeLists.txt")
+                for component in components:
+                    if not list((base / "src").glob(f"*/*/{name}/{component}")):
+                        errors.append(f"missing Omni component: {name}/{component}")
+                binding = f"*/*/{name}/csrc/npu_{name}.cpp"
+                if not list((base / "torch_ops_extension/omni_training_custom_ops").glob(binding)):
+                    errors.append(f"missing Omni torch binding: {name}")
+                if not (vendor / "LICENSE").is_file():
+                    errors.append("missing Omni license")
             if backend == "ascend":
                 for relative in (f"csrc/ascend/{op}.cpp", f"kernels/include/xpu_kernels/{op}/kernel.hpp",
                                  f"kernels/include/xpu_kernels/{op}/LICENSE"):
@@ -63,7 +78,7 @@ def check(root: Path = ROOT) -> list[str]:
     for path in (package / "backends").glob("*.py"):
         if path.stem.startswith("_"):
             continue
-        if not any(path.stem == f"{op}_{backend}" for op in operators for backend in ("cuda", "triton", "ascend")):
+        if not any(path.stem == f"{op}_{backend}" for op in operators for backend in ("cuda", "triton", "ascend", "omni")):
             errors.append(f"backend must be named <operator>_<backend>.py: {path.name}")
     public_docs = [root / "README.md", root / "THIRD_PARTY_NOTICES.md",
                    root / "results/benchmarks/README.md", *(root / "docs").rglob("*.md")]

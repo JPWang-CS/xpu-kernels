@@ -46,3 +46,10 @@ Python APIs, independent references, tests and the composition example are
 project code. The composition takes an existing process group and expert
 callback supplied by the caller. Model integration and environment setup are
 configured by the application.
+
+## Ascend 950 Omni training operators
+
+[Omni operator sources](third-party/omni-ops/README.md) retain their original
+copyright notices and the [CANN Open Software License 2.0](third-party/omni-ops/LICENSE).
+These components are for Huawei AI systems only. The Python adapters call a
+separately installed Omni extension. See the source directory for provenance.

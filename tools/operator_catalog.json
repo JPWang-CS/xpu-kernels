@@ -3,5 +3,9 @@
   {"api": "mhc_post_backward", "summary": "mHC 四路梯度", "shape": [2048, 4, 6144], "title": "mHC Post Backward", "source": "mhc-post-backward-msprof.jsonl", "dtype": "bfloat16", "candidates": ["optimized"], "featured": true},
   {"api": "fused_quant_payload", "summary": "量化与通信打包", "shape": [16, 2560], "scope": "NPU · BF16", "status": "待设备验证"},
   {"api": "fused_send_slots", "summary": "专家结果槽位整理", "shape": "N×2560", "scope": "NPU · BF16", "status": "待设备验证"},
-  {"api": "fused_owner_combine", "summary": "专家输出加权合并", "shape": [2, 16, 8, 2560], "scope": "NPU · BF16", "status": "待设备验证"}
+  {"api": "fused_owner_combine", "summary": "专家输出加权合并", "shape": [2, 16, 8, 2560], "scope": "NPU · BF16", "status": "待设备验证"},
+  {"api": "gemm_syrk", "summary": "对称自乘与残差融合", "shape": [2624, 7168], "scope": "950DT · BF16", "status": "待设备验证"},
+  {"api": "muon_gram_ns", "summary": "Muon 五轮正交化", "shape": [2624, 7168], "scope": "950DT · BF16", "status": "待设备验证"},
+  {"api": "engram_mhc", "summary": "Engram 四路残差融合", "shape": [4096, 4, 3584], "scope": "950DT · BF16", "status": "待设备验证"},
+  {"api": "engram_mhc_backward", "summary": "Engram 四路残差反向", "shape": [4096, 4, 3584], "scope": "950DT · BF16", "status": "待设备验证"}
 ]

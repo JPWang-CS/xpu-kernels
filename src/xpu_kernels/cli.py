@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 
 from .bench import attach_existing_baseline, run_benchmark, validate_benchmark_record
+from . import __all__ as PUBLIC_OPERATORS
+from ._omni_workload import OPERATORS as OMNI_OPERATORS
 from .environment import inspect_environment, require_device
 
 
@@ -62,7 +64,7 @@ def _parser() -> argparse.ArgumentParser:
     profile.add_argument("--implementation", choices=("cuda", "triton", "ascendc", "auto", "native", "optimized", "tilelang"))
     profile.add_argument("--dtype", choices=("float32", "bfloat16", "float16"), default="bfloat16")
     for command in (build, example, test, bench, profile):
-        command.add_argument("--operator", choices=("rms_norm", "mhc_post_backward", 'fused_quant_payload', 'fused_send_slots', 'fused_owner_combine'), default="rms_norm")
+        command.add_argument("--operator", choices=PUBLIC_OPERATORS, default="rms_norm")
     return parser
 
 
@@ -289,6 +291,9 @@ def _profile(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if getattr(args, "operator", None) in OMNI_OPERATORS:
+            from ._omni_workload import run_cli
+            return run_cli(args.operator, args)
         if getattr(args, "operator", None) in ('fused_quant_payload', 'fused_send_slots', 'fused_owner_combine'):
             import importlib
             return importlib.import_module('xpu_kernels.' + args.operator + '_workload').run_cli(args)
