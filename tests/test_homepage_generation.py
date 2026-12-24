@@ -91,20 +91,42 @@ class HomepageGenerationTests(unittest.TestCase):
 
         entries, _ = catalog()
         block = homepage()
-        native, composed = block.split("对比单算子拼接", 1)
         self.assertNotIn("任务数", block)
-        for section in (native, composed):
-            self.assertEqual(section.count("| 算子 | 加速比 | 典型输入 | 基线 → XPU（μs） |"), 1)
+        native, composed = block.split("对比单算子拼接", 1)
+        header = "| 算子 | 加速比 | 典型输入 | 基线 → XPU（μs） |"
+        measured = [entry for entry in entries if "result" in entry]
+        groups = (
+            (native, [e for e in measured if e.get("baseline_label") != "单算子拼接"]),
+            (composed, [e for e in measured if e.get("baseline_label") == "单算子拼接"]),
+        )
+        for section, expected in groups:
+            lines = section.splitlines()
+            self.assertEqual(lines.count(header), 1)
+            start = lines.index(header)
+            table = []
+            for line in lines[start:]:
+                if not line.startswith("|"):
+                    break
+                table.append(line)
+            self.assertEqual(len(table), len(expected) + 2)
+            for row in table:
+                self.assertTrue(row.endswith("|"), row)
+                self.assertEqual(len(row[1:-1].split("|")), 4, row)
+            for cell in table[1][1:-1].split("|"):
+                self.assertRegex(cell.strip(), r"^:?-+:?$")
+            for entry in expected:
+                target = f"/{entry['api']}/README.md"
+                self.assertEqual(sum(target in row for row in table[2:]), 1, target)
+
         for entry in entries:
-            if "result" not in entry:
-                continue
-            path = f"/{entry['api']}/README.md"
-            section = composed if entry.get("baseline_label") == "单算子拼接" else native
-            self.assertIn(path, section)
-            line = next(row for row in section.splitlines() if path in row)
-            self.assertEqual(line.count("|"), 5, line)
-        for op in json.loads(benchmarks_json(entries))["operators"]:
+            self.assertNotIn("task_counts", entry)
+        operators = json.loads(benchmarks_json(entries))["operators"]
+        self.assertTrue(operators)
+        for op in operators:
             self.assertNotIn("task_counts", op)
+        page_html = (ROOT / "docs/index.html").read_text(encoding="utf-8")
+        self.assertNotIn("task_counts", page_html)
+        self.assertNotIn('id="tasks"', page_html)
         self.assertIn(f"{sum(len(e.get('gpu', {})) for e in entries)} 组 NVIDIA L20X", block)
 
     def test_absolute_measurement_never_becomes_speedup(self):
