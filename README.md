@@ -18,12 +18,6 @@
 <!-- BEGIN homepage-performance -->
 <a id="benchmarks"></a>
 
-<div align="center">
-
-**9 个算子**　 ·　**39 组 Ascend 950DT 实测**　 ·　**16 组 NVIDIA L20X 实测**
-
-</div>
-
 [![Ascend 950DT 典型输入的基线耗时与加速比，按基线耗时从低到高轮播](docs/assets/benchmark-speedups.gif)](https://jpwang-cs.github.io/xpu-kernels/)
 
 <div align="center">
@@ -49,22 +43,20 @@
 
 | 算子 | 加速比 | 典型输入 | 基线 → XPU（μs） |
 | :--- | ---: | :--- | ---: |
-| <details><summary>RMSNorm</summary>RMS 归一化<br>2 组输入 · 单次节省 31.62 μs<br><a href="docs/operators/rms_norm/README.md">接口与示例</a></details> | [**1.62×**](docs/operators/rms_norm/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#rms_norm) | BF16 · 2048×20480 | 82.89 → 51.27 |
-| <details><summary>mHC Post Backward</summary>mHC 四路梯度<br>16 组输入 · 单次节省 206.25 μs<br><a href="docs/operators/mhc_post_backward/README.md">接口与示例</a></details> | [**3.31×**](docs/operators/mhc_post_backward/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#mhc_post_backward) | BF16 · 2048×4×6144 | 295.69 → 89.44 |
-| <details><summary>GEMM SYRK</summary>对称自乘与残差融合<br>11 组输入 · 单次节省 1637.81 μs<br><a href="docs/operators/gemm_syrk/README.md">接口与示例</a></details> | [**1.85×**](docs/operators/gemm_syrk/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#gemm_syrk) | BF16 · 5×4608×7168 | 3556.11 → 1918.30 |
+| <details><summary>RMSNorm</summary>RMS 归一化<br>单次节省 31.62 μs<br><a href="docs/operators/rms_norm/README.md">接口与示例</a></details> | [**1.62×**](docs/operators/rms_norm/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#rms_norm) | BF16 · 2048×20480 | 82.89 → 51.27 |
+| <details><summary>mHC Post Backward</summary>mHC 四路梯度<br>单次节省 206.25 μs<br><a href="docs/operators/mhc_post_backward/README.md">接口与示例</a></details> | [**3.31×**](docs/operators/mhc_post_backward/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#mhc_post_backward) | BF16 · 2048×4×6144 | 295.69 → 89.44 |
+| <details><summary>GEMM SYRK</summary>对称自乘与残差融合<br>单次节省 1637.81 μs<br><a href="docs/operators/gemm_syrk/README.md">接口与示例</a></details> | [**1.85×**](docs/operators/gemm_syrk/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#gemm_syrk) | BF16 · 5×4608×7168 | 3556.11 → 1918.30 |
 
 ### 🔸 对比单算子拼接
 
 | 算子 | 加速比 | 典型输入 | 基线 → XPU（μs） |
 | :--- | ---: | :--- | ---: |
-| <details><summary>Quant Payload</summary>量化与通信打包<br>1 组输入 · 单次节省 49.50 μs<br><a href="docs/operators/fused_quant_payload/README.md">接口与示例</a></details> | [**14.39×**](docs/operators/fused_quant_payload/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#fused_quant_payload) | BF16 · 16×2560 | 53.19 → 3.70 |
-| <details><summary>Send Slots</summary>专家结果槽位整理<br>1 组输入 · 单次节省 19.06 μs<br><a href="docs/operators/fused_send_slots/README.md">接口与示例</a></details> | [**6.51×**](docs/operators/fused_send_slots/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#fused_send_slots) | BF16 · 256×2560 | 22.52 → 3.46 |
-| <details><summary>Owner Combine</summary>专家输出加权合并<br>1 组输入 · 单次节省 29.05 μs<br><a href="docs/operators/fused_owner_combine/README.md">接口与示例</a></details> | [**9.21×**](docs/operators/fused_owner_combine/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#fused_owner_combine) | BF16 · 2×16×8×2560 | 32.59 → 3.54 |
-| <details><summary>Muon Gram-NS</summary>Muon 五轮正交化<br>3 组输入 · 单次节省 1398.99 μs<br><a href="docs/operators/muon_gram_ns/README.md">接口与示例</a></details> | [**1.99×**](docs/operators/muon_gram_ns/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#muon_gram_ns) | BF16 · 2304×7168 | 2814.36 → 1415.37 |
-| <details><summary>Engram mHC</summary>Engram 四路残差融合<br>3 组输入 · 单次节省 3308.06 μs<br><a href="docs/operators/engram_mhc/README.md">接口与示例</a></details> | [**3.18×**](docs/operators/engram_mhc/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#engram_mhc) | BF16 · 4096×4×3584 | 4823.06 → 1515.00 |
-| <details><summary>Engram mHC Backward</summary>Engram 四路残差反向<br>1 组输入 · 单次节省 2311.67 μs<br><a href="docs/operators/engram_mhc_backward/README.md">接口与示例</a></details> | [**4.54×**](docs/operators/engram_mhc_backward/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#engram_mhc_backward) | BF16 · 1024×4×3584 | 2965.11 → 653.44 |
-
-🧮 **GEMM SYRK**　11 组模型尺寸相对 `torch.matmul` 加速 **1.72×–1.89×**。
+| <details><summary>Quant Payload</summary>量化与通信打包<br>单次节省 49.50 μs<br><a href="docs/operators/fused_quant_payload/README.md">接口与示例</a></details> | [**14.39×**](docs/operators/fused_quant_payload/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#fused_quant_payload) | BF16 · 16×2560 | 53.19 → 3.70 |
+| <details><summary>Send Slots</summary>专家结果槽位整理<br>单次节省 19.06 μs<br><a href="docs/operators/fused_send_slots/README.md">接口与示例</a></details> | [**6.51×**](docs/operators/fused_send_slots/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#fused_send_slots) | BF16 · 256×2560 | 22.52 → 3.46 |
+| <details><summary>Owner Combine</summary>专家输出加权合并<br>单次节省 29.05 μs<br><a href="docs/operators/fused_owner_combine/README.md">接口与示例</a></details> | [**9.21×**](docs/operators/fused_owner_combine/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#fused_owner_combine) | BF16 · 2×16×8×2560 | 32.59 → 3.54 |
+| <details><summary>Muon Gram-NS</summary>Muon 五轮正交化<br>单次节省 1398.99 μs<br><a href="docs/operators/muon_gram_ns/README.md">接口与示例</a></details> | [**1.99×**](docs/operators/muon_gram_ns/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#muon_gram_ns) | BF16 · 2304×7168 | 2814.36 → 1415.37 |
+| <details><summary>Engram mHC</summary>Engram 四路残差融合<br>单次节省 3308.06 μs<br><a href="docs/operators/engram_mhc/README.md">接口与示例</a></details> | [**3.18×**](docs/operators/engram_mhc/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#engram_mhc) | BF16 · 4096×4×3584 | 4823.06 → 1515.00 |
+| <details><summary>Engram mHC Backward</summary>Engram 四路残差反向<br>单次节省 2311.67 μs<br><a href="docs/operators/engram_mhc_backward/README.md">接口与示例</a></details> | [**4.54×**](docs/operators/engram_mhc_backward/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#engram_mhc_backward) | BF16 · 1024×4×3584 | 2965.11 → 653.44 |
 
 > `msprof` 统计每次调用的内核总耗时，表中取中位数。加速比 = 基线耗时 ÷ XPU 耗时。
 

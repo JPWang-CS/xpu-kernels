@@ -1666,9 +1666,8 @@ g.pt:focus-visible .pt-halo {
         return op;
       }).filter((op) => op.rows.length > 0);
 
-      const totalCases = operators.reduce((sum, op) => sum + op.rows.length, 0);
       const device = payload.device || 'Ascend 950DT';
-      $('meta').textContent = device + ' · msprof · ' + operators.length + ' 个算子 · ' + totalCases + ' 组输入';
+      $('meta').textContent = device + ' · msprof';
 
       axisBounds = computeAxisBounds(operators);
       current = defaultOperatorIndex(operators);

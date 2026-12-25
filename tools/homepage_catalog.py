@@ -328,9 +328,8 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
                 ratio = f"[**{result}**]({doc}/optimization.md)"
                 if entry.get("matrix"):
                     delta = nat_us - opt_us
-                    saving = f" · 单次节省 {delta:.2f} μs" if delta > 0 else ""
-                    link = (f"<details><summary>{escape(title)}</summary>{escape(summary)}<br>"
-                            f"{len(entry['matrix'])} 组输入{saving}<br>"
+                    saving = f"单次节省 {delta:.2f} μs<br>" if delta > 0 else ""
+                    link = (f"<details><summary>{escape(title)}</summary>{escape(summary)}<br>{saving}"
                             f'<a href="{doc}/README.md">接口与示例</a></details>')
                 pages = f"[↗]({PAGES_URL}#{api})"
                 rows.append(f"| {link} | {ratio} {pages} | {shape_str} | {nat_us:.2f} → {opt_us:.2f} |")

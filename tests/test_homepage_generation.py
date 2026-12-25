@@ -134,7 +134,10 @@ class HomepageGenerationTests(unittest.TestCase):
         page_html = (ROOT / "docs/index.html").read_text(encoding="utf-8")
         self.assertNotIn("task_counts", page_html)
         self.assertNotIn('id="tasks"', page_html)
-        self.assertIn(f"{sum(len(e.get('gpu', {})) for e in entries)} 组 NVIDIA L20X", block)
+        self.assertNotRegex(block, r"\d+ 组(?:输入|模型尺寸| Ascend| NVIDIA)")
+        self.assertNotRegex(block, r"\d+ 个算子\*\*")
+        self.assertNotIn("totalCases", page_html)
+        self.assertNotIn("个算子", page_html)
 
     def test_absolute_measurement_never_becomes_speedup(self):
         entry = dict(api="demo", title="Demo", summary="Fixed case", shape=[16, 128],

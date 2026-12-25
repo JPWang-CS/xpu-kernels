@@ -76,14 +76,9 @@ def homepage(snapshot=None):
     render_catalog(entries, exports)
     entries = homepage_entries(entries)
     measured = [e for e in entries if "result" in e or "absolute_us" in e]
-    total = sum(len(e.get("matrix", [])) for e in measured)
-    gpu = sum(len(e.get("gpu", {})) for e in measured)
+    has_results = any("result" in e for e in measured)
     sections = ['<a id="benchmarks"></a>']
-    if total:
-        sections.append('<div align="center">\n\n'
-                        f'**{len(measured)} 个算子**　 ·　**{total} 组 Ascend 950DT 实测**　 ·　'
-                        f'**{gpu} 组 NVIDIA L20X 实测**\n\n</div>')
-    if any("result" in e for e in measured):
+    if has_results:
         sections.append(
             "[![Ascend 950DT 典型输入的基线耗时与加速比，按基线耗时从低到高轮播]"
             f"(docs/assets/benchmark-speedups.gif)]({PAGES_URL})"
@@ -98,15 +93,10 @@ def homepage(snapshot=None):
                         "![Ascend 950DT · RMSNorm 和 mHC Post Backward 与 CANN 原生内核对照](docs/assets/benchmark-featured.png)\n\n</details>")
     sections.extend(['<a id="operators"></a>', "## ⚡ Ascend 950DT 性能实测"])
     if measured:
-        if any("result" in e for e in measured):
+        if has_results:
             sections.append("展开算子查看接口与耗时，点击加速比阅读优化方案，点击 ↗ 在图中定位。")
         sections.append(overview(measured, [e["api"] for e in measured]))
-    if total:
-        for item in measured:
-            if item.get("model") and item["api"] == "gemm_syrk":
-                ratios = [base / us for _, base, us in item["matrix"]]
-                sections.append(f"🧮 **GEMM SYRK**　{len(ratios)} 组模型尺寸相对 `torch.matmul` "
-                                f"加速 **{min(ratios):.2f}×–{max(ratios):.2f}×**。")
+    if has_results:
         sections.append("> `msprof` 统计每次调用的内核总耗时，表中取中位数。加速比 = 基线耗时 ÷ XPU 耗时。")
         sections.append('<div align="center">\n\n'
                         '[📊 **完整性能表 · NPU / GPU**](docs/performance/kernel-matrix.md)'
