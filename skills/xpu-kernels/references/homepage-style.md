@@ -1,6 +1,21 @@
 # Homepage structure and charts
 
-Place the performance chart directly below the banner, platform badges and navigation. Keep operator and sample counts out of the README and page header. Use counts only in interactive filters and input selectors. Group results by native and composed baselines. Put speedup beside the operator, include dtype with the typical input, and show baseline → XPU times in microseconds. Use the same four columns for both groups and omit msprof task counts from README tables and the interactive page. Keep `kernel_sequence` in benchmark records to validate the baseline. Follow with platform setup and a runnable example. Expand the operator name for summary details and the API link, and link the optimization guide and interactive Pages `#<api>` anchor from the speedup cell. Use one representative workload per API, selected from real model sizes before comparing performance. Preserve small boundary tests as regression evidence. Show every measured ratio for the selected operators without warning badges. Set `"homepage": false` in `tools/operator_catalog.json` to omit an operator from the README, animation and interactive page while keeping its API and complete measurements in the documentation. Use measured device kernel durations for both sides and prefer a matching CANN operator. Only use a composition of individual device operators when no equivalent native API covers the workload. Identify the actual execution path in the table. Never turn the winning baseline into a library timing.
+## README order
+
+1. Project name, one sentence on scope, platform badges and navigation.
+2. Performance animation linked to Pages, followed by the optional two-operator comparison.
+3. **⚡ 算子优化** and **🔥 融合算子**. Use the same four columns in both tables. Link to the full measurements and reproduction guide.
+4. Quick start with backend-specific installation and one runnable example.
+5. Kernel notes with concise implementation details and links to the operator guides.
+6. Source, issues, license and back-to-top links.
+
+Keep counts in filters and input selectors. Omit totals, warning badges, task counts and marketing copy. Use direct statements and keep the measured ratios visible.
+
+## Adding an operator
+
+Set `category` in `tools/operator_catalog.json` to `optimization` for 算子优化 (cyan circle) or `fusion` for 融合算子 (purple diamond). README, GIF and Pages use this field. Keep `baseline_label` and `kernel_sequence` tied to the executed reference. Prefer an equivalent CANN operator, otherwise use a composition of device operators. Show that reference in the selected operator's timing details and in the full measurements.
+
+Publish one representative model input per API. Choose the input before comparing implementations. Include the dtype with the shape and report baseline → XPU latency in microseconds. The operator name expands to show its API link. The speedup links to the optimization guide, and ↗ opens the interactive view at `#<api>`. Use `"homepage": false` to keep an operator in the complete records only.
 
 ## Performance figures
 

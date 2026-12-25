@@ -144,16 +144,19 @@ def workload(row):
     return dims
 
 
+HOMEPAGE_GROUPS = {"optimization": "⚡ 算子优化", "fusion": "🔥 融合算子"}
+
+
 def overview(entries, exports, limit=10):
     """Fold measured rows beyond the default README limit."""
     render_catalog(entries, exports)
 
     def part(items):
         groups = []
-        for label, subset in (
-                ("🔹 对比 CANN 原生算子", [e for e in items if "result" in e and e.get("baseline_label") != "单算子拼接"]),
-                ("🔸 对比单算子拼接", [e for e in items if "result" in e and e.get("baseline_label") == "单算子拼接"]),
-                ("独立耗时", [e for e in items if "absolute_us" in e])):
+        sections = [(label, [e for e in items if "result" in e and e.get("category", "optimization") == key])
+                    for key, label in HOMEPAGE_GROUPS.items()]
+        sections.append(("独立耗时", [e for e in items if "absolute_us" in e]))
+        for label, subset in sections:
             if subset:
                 body = render_catalog(subset, [e["api"] for e in subset], measured_only=True)
                 groups.append(f"### {label}\n\n{body}")
@@ -198,6 +201,8 @@ def catalog():
     entries = json.loads(Path(__file__).with_name("operator_catalog.json").read_text(encoding="utf-8"))
     for entry in entries:
         api = entry["api"]
+        if entry.get("category") not in HOMEPAGE_GROUPS:
+            raise ValueError(f"{api}: category must be optimization or fusion")
         if api not in exports or not api.isidentifier():
             raise ValueError(f"not exported: {api}")
         for name in ("README.md", "optimization.md"):

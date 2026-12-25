@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="查看 xpu-kernels 在 Ascend 950DT 上的耗时和加速比，按算子和输入尺寸对比 CANN 原生算子或单算子拼接。">
-<title>xpu-kernels · 算子性能实测交互图</title>
+<meta name="description" content="xpu-kernels 在 Ascend 950DT 上的算子性能对比，按算子与输入尺寸查看耗时与加速比。">
+<title>xpu-kernels · 算子性能对比</title>
 <style>
 :root {
   --bg-deep: #050e1c;
@@ -70,25 +70,25 @@ button, select {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px 20px;
+  gap: 12px 18px;
   flex-wrap: wrap;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .brand-group {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   text-decoration: none;
   color: var(--text);
-  padding: 4px 8px 4px 2px;
+  padding: 2px 6px 2px 0;
   border-radius: var(--radius-sm);
   transition: opacity 0.18s;
 }
@@ -98,39 +98,36 @@ button, select {
 }
 
 .brand-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, rgba(62, 232, 220, 0.22), rgba(182, 154, 255, 0.22));
-  border: 1px solid rgba(62, 232, 220, 0.45);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(62, 232, 220, 0.2), rgba(182, 154, 255, 0.2));
+  border: 1px solid rgba(62, 232, 220, 0.4);
   display: inline-grid;
   place-items: center;
-  box-shadow: 0 0 20px rgba(62, 232, 220, 0.16);
 }
 
 .brand-name {
-  font-size: 23px;
+  font-size: 21px;
   font-weight: 700;
-  letter-spacing: -0.6px;
+  letter-spacing: -0.5px;
 }
 
 .brand-sub {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--cyan);
   background: rgba(62, 232, 220, 0.1);
-  border: 1px solid rgba(62, 232, 220, 0.28);
-  padding: 2px 9px;
+  border: 1px solid rgba(62, 232, 220, 0.26);
+  padding: 2px 8px;
   border-radius: 999px;
   font-weight: 600;
 }
 
 .meta-pill {
-  font-size: 13px;
-  color: var(--text-secondary);
-  background: rgba(12, 31, 56, 0.72);
-  border: 1px solid var(--border-subtle);
-  padding: 5px 12px;
-  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--muted);
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
 }
 
 .top-actions {
@@ -247,14 +244,9 @@ button, select {
 
 .filter-btn[aria-pressed="true"] {
   border-color: var(--accent, var(--text));
-  background: rgba(255, 255, 255, 0.07);
+  background: color-mix(in srgb, var(--accent, var(--text)) 13%, rgba(8, 22, 41, 0.8));
   color: var(--accent, var(--text));
   font-weight: 600;
-}
-
-.filter-count {
-  font-size: 11.5px;
-  opacity: 0.78;
 }
 
 .plot-wrap {
@@ -287,7 +279,7 @@ g.pt text.pt-label {
   font-size: 13.5px;
   font-weight: 500;
   paint-order: stroke;
-  stroke: var(--bg-panel);
+  stroke: #0a1a30;
   stroke-width: 4.5px;
   stroke-linejoin: round;
   transition: fill 0.15s;
@@ -570,22 +562,32 @@ g.pt:focus-visible .pt-halo {
 }
 
 /* Metrics & Latency Comparison */
+.metric-card {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--accent) 10%, rgba(9, 24, 44, 0.92)), rgba(6, 16, 31, 0.82));
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  border-radius: var(--radius-md);
+  padding: 14px 14px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .metric-hero {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding-top: 2px;
 }
 
 .gain-value {
   font-size: 46px;
   font-weight: 800;
   letter-spacing: -1.8px;
-  line-height: 1.05;
+  line-height: 1;
   color: var(--accent);
 }
+
 
 .gain-caption {
   font-size: 12px;
@@ -593,27 +595,27 @@ g.pt:focus-visible .pt-halo {
   font-weight: 500;
 }
 
+
 .delta-line {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--text-secondary);
   padding: 6px 10px;
   border-radius: var(--radius-sm);
-  background: rgba(6, 16, 31, 0.5);
+  background: rgba(6, 16, 31, 0.62);
   border-left: 3px solid var(--accent);
 }
-
 
 .bars-box {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
 }
 
 .bar-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .bar-label {
@@ -621,7 +623,7 @@ g.pt:focus-visible .pt-halo {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .bar-label span {
@@ -629,13 +631,24 @@ g.pt:focus-visible .pt-halo {
 }
 
 .bar-label b {
-  font-size: 14px;
+  font-size: 16px;
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
+.bar-group.is-xpu .bar-label span {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.bar-group.is-xpu .bar-label b {
+  font-size: 19px;
   color: var(--text);
 }
 
 .bar-track {
-  height: 8px;
-  background: #182c47;
+  height: 9px;
+  background: #142842;
   border-radius: 999px;
   overflow: hidden;
 }
@@ -644,6 +657,10 @@ g.pt:focus-visible .pt-halo {
   height: 100%;
   border-radius: 999px;
   transition: width 0.24s ease;
+}
+
+.bar-group.is-xpu .bar-fill {
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .doc-links {
@@ -843,14 +860,35 @@ g.pt:focus-visible .pt-halo {
   body {
     padding: 14px 12px 28px;
   }
+  .top-actions {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .top-actions .btn {
+    padding: 7px 6px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .tile-bottom {
+    flex-direction: column;
+    gap: 2px;
+  }
   .brand-name {
-    font-size: 20px;
+    font-size: 19px;
+  }
+  .meta-pill {
+    border-left: 0;
+    padding-left: 0;
   }
   .chart-pane {
     padding: 14px 10px 10px;
   }
   .inspector {
     padding: 18px 15px;
+  }
+  .gain-value {
+    font-size: 40px;
   }
   svg.scatter {
     width: 100%;
@@ -863,7 +901,7 @@ g.pt:focus-visible .pt-halo {
     display: none;
   }
   .doc-links {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
   }
 }
 </style>
@@ -873,35 +911,35 @@ g.pt:focus-visible .pt-halo {
   <div class="brand-group">
     <a class="brand" id="brandLink" href="https://github.com/JPWang-CS/xpu-kernels">
       <span class="brand-mark" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
           <path d="M12 2.5L20.2 7.25V16.75L12 21.5L3.8 16.75V7.25L12 2.5Z" stroke="#3ee8dc" stroke-width="1.8"/>
           <circle cx="12" cy="12" r="3.2" fill="#b69aff"/>
         </svg>
       </span>
       <span class="brand-name">xpu-kernels</span>
-      <span class="brand-sub">性能实测</span>
+      <span class="brand-sub">性能对比</span>
     </a>
-    <span class="meta-pill" id="meta">正在加载实测数据…</span>
+    <span class="meta-pill" id="meta">加载中…</span>
   </div>
   <div class="top-actions">
-    <button class="btn btn-reset" id="reset" type="button" title="将所有算子恢复为典型输入并显示全部分组">↺ 恢复典型输入</button>
+    <button class="btn btn-reset" id="reset" type="button" title="恢复典型输入并显示全部分类">↺ 重置</button>
     <a class="btn" id="docsLink" href="https://github.com/JPWang-CS/xpu-kernels/blob/main/docs/operators/README.md">算子文档</a>
-    <a class="btn" id="matrixLink" href="https://github.com/JPWang-CS/xpu-kernels/blob/main/docs/performance/kernel-matrix.md">完整矩阵</a>
+    <a class="btn" id="matrixLink" href="https://github.com/JPWang-CS/xpu-kernels/blob/main/docs/performance/kernel-matrix.md">完整性能表</a>
     <a class="btn btn-repo" id="repoLink" href="https://github.com/JPWang-CS/xpu-kernels">
       <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
         <path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
       </svg>
-      <span>GitHub 仓库 ↗</span>
+      <span>GitHub ↗</span>
     </a>
   </div>
 </header>
 
 <main class="workspace">
-  <section class="chart-pane" aria-label="加速比散点图">
-    <nav class="toolbar" aria-label="基线类型筛选">
+  <section class="chart-pane" aria-label="算子性能对比散点图">
+    <nav class="toolbar" aria-label="算子分类筛选">
       <div class="title-block">
-        <h1>基线耗时与同卡加速比</h1>
-        <p>双对数坐标 · 1× 虚线表示两者耗时相同</p>
+        <h1>算子性能对比</h1>
+        <p>双对数坐标</p>
       </div>
       <div class="filter-bar" id="filter"></div>
     </nav>
@@ -909,8 +947,8 @@ g.pt:focus-visible .pt-halo {
       <div class="status-msg">正在读取 <code>benchmarks.json</code>…</div>
     </div>
     <div class="chart-hint">
-      <span>选中算子后可切换输入尺寸。虚线圈标出典型输入的位置。</span>
-      <span class="kbd-tip"><kbd>Tab</kbd> 聚焦散点 · <kbd>←</kbd> <kbd>→</kbd> 切换算子 · <kbd>Enter</kbd> 选中</span>
+      <span>点击散点切换算子，虚线圈标出典型输入</span>
+      <span class="kbd-tip"><kbd>←</kbd> <kbd>→</kbd> 切换算子 · <kbd>Enter</kbd> 选中</span>
     </div>
   </section>
 
@@ -922,14 +960,14 @@ g.pt:focus-visible .pt-halo {
     <div class="op-header">
       <h2 id="name">—</h2>
       <div class="api-line">
-        <a class="api-link" id="anchor" href="#" title="直达此算子的深链">#api</a>
+        <a class="api-link" id="anchor" href="#" title="直达此算子">#api</a>
       </div>
       <p class="op-summary" id="summary"></p>
     </div>
 
     <div class="shape-box">
       <div class="shape-head">
-        <label for="shapes" id="count">输入尺寸 (Shape)</label>
+        <label for="shapes" id="count">输入尺寸</label>
         <span class="shape-tag" id="shapeCustomTag" hidden>已切换尺寸</span>
       </div>
       <div class="shape-controls">
@@ -939,24 +977,24 @@ g.pt:focus-visible .pt-halo {
       </div>
       <div class="shape-explorer" id="shapeExplorer" hidden>
         <div class="shape-search" id="shapeSearchWrap" hidden>
-          <input id="shapeQuery" type="search" placeholder="筛选尺寸（如 8192、6144、3584）…" aria-label="按关键字筛选输入尺寸">
+          <input id="shapeQuery" type="search" placeholder="筛选尺寸（如 8192、6144）…" aria-label="按关键字筛选输入尺寸">
         </div>
         <div class="shape-list" id="shapeList" role="group" aria-label="快速切换输入尺寸"></div>
       </div>
     </div>
 
-    <div>
+    <div class="metric-card">
       <div class="metric-hero">
         <div class="gain-value" id="gain">—</div>
-        <span class="gain-caption">加速比 = 基线 ÷ XPU</span>
+        <span class="gain-caption">加速比</span>
       </div>
+      <div class="bars-box" id="bars"></div>
+      <p class="delta-line" id="saving">—</p>
     </div>
-    <p class="delta-line" id="saving">—</p>
-    <div class="bars-box" id="bars"></div>
 
     <div class="doc-links">
-      <a class="doc-primary" id="more" href="https://github.com/JPWang-CS/xpu-kernels" target="_blank" rel="noopener">阅读优化方案 ↗</a>
-      <a class="doc-secondary" id="apiDoc" href="https://github.com/JPWang-CS/xpu-kernels" target="_blank" rel="noopener">API 接口 ↗</a>
+      <a class="doc-primary" id="more" href="https://github.com/JPWang-CS/xpu-kernels" target="_blank" rel="noopener">优化方案 ↗</a>
+      <a class="doc-secondary" id="apiDoc" href="https://github.com/JPWang-CS/xpu-kernels" target="_blank" rel="noopener">接口文档 ↗</a>
     </div>
   </aside>
 </main>
@@ -966,10 +1004,10 @@ g.pt:focus-visible .pt-halo {
 </section>
 
 <footer class="page-footer">
-  <span>Ascend 950DT · msprof 统计每次调用的内核总耗时，图中取中位数（μs）。</span>
+  <span>Ascend 950DT · msprof 中位数耗时（μs）</span>
   <div class="footer-links">
-    <a id="footerMatrixLink" href="https://github.com/JPWang-CS/xpu-kernels/blob/main/docs/performance/kernel-matrix.md">完整性能表 · NPU / GPU ↗</a>
-    <a id="footerBenchLink" href="https://github.com/JPWang-CS/xpu-kernels/blob/main/docs/benchmarking.md">采集与复现方法 ↗</a>
+    <a id="footerMatrixLink" href="https://github.com/JPWang-CS/xpu-kernels/blob/main/docs/performance/kernel-matrix.md">完整性能表 ↗</a>
+    <a id="footerBenchLink" href="https://github.com/JPWang-CS/xpu-kernels/blob/main/docs/benchmarking.md">基准复现 ↗</a>
   </div>
 </footer>
 
@@ -984,8 +1022,8 @@ g.pt:focus-visible .pt-halo {
 
   const CYAN = '#3ee8dc';
   const PURPLE = '#b69aff';
-  const isComposed = (op) => op.baseline === '单算子拼接';
-  const accentOf = (op) => (isComposed(op) ? PURPLE : CYAN);
+  const isFusion = (op) => op.category === 'fusion';
+  const accentOf = (op) => (isFusion(op) ? PURPLE : CYAN);
   const rowOf = (op) => op.rows[op.choice];
   const ratioOf = (r) => r.base_us / r.xpu_us;
   const repIndex = (op) => {
@@ -1030,7 +1068,7 @@ g.pt:focus-visible .pt-halo {
 
   function visible(op) {
     if (!group) return true;
-    return (isComposed(op) ? 2 : 1) === group;
+    return (isFusion(op) ? 2 : 1) === group;
   }
 
   function computeAxisBounds(list) {
@@ -1320,23 +1358,20 @@ g.pt:focus-visible .pt-halo {
 
     $('reset').classList.toggle('dirty', hasCustomState());
 
-    const cannCount = operators.filter((o) => !isComposed(o)).length;
-    const compCount = operators.length - cannCount;
     const filterDefs = [
-      { label: '全部', count: operators.length, accent: '#ecf5ff' },
-      { label: '● CANN 原生', count: cannCount, accent: CYAN },
-      { label: '◆ 单算子拼接', count: compCount, accent: PURPLE },
+      { label: '全部', accent: '#ecf5ff' },
+      { label: '● 算子优化', accent: CYAN },
+      { label: '◆ 融合算子', accent: PURPLE },
     ];
     $('filter').innerHTML = filterDefs.map((f, i) => (
       '<button type="button" class="filter-btn" data-filter-idx="' + i + '" ' +
       'aria-pressed="' + (group === i ? 'true' : 'false') + '" ' +
       'style="--accent:' + f.accent + '">' +
-      '<span>' + esc(f.label) + '</span>' +
-      '<span class="filter-count">' + f.count + '</span></button>'
+      '<span>' + esc(f.label) + '</span></button>'
     )).join('');
 
     $('panel').style.setProperty('--accent', col);
-    $('kind').textContent = (isComposed(op) ? '◆ ' : '● ') + '对比 ' + op.baseline;
+    $('kind').textContent = isFusion(op) ? '◆ 融合算子' : '● 算子优化';
     $('dtype').textContent = op.dtype;
 
     $('name').textContent = op.title;
@@ -1345,7 +1380,9 @@ g.pt:focus-visible .pt-halo {
     $('summary').textContent = op.summary || '';
 
     const defIdx = repIndex(op);
-    $('count').textContent = '输入尺寸 · ' + op.rows.length + ' 组 (★ 典型输入)';
+    $('count').textContent = op.rows.length > 1
+      ? '输入尺寸（' + op.rows.length + ' 组）'
+      : '输入尺寸';
     $('shapeCustomTag').hidden = op.choice === defIdx;
     $('shapes').innerHTML = op.rows.map((item, i) => {
       const rr = ratioOf(item).toFixed(2) + '×';
@@ -1372,10 +1409,10 @@ g.pt:focus-visible .pt-halo {
 
     const maxUs = Math.max(r.base_us, r.xpu_us);
     $('bars').innerHTML = [
-      { label: op.baseline + ' 基线', val: r.base_us, color: '#607d9f' },
-      { label: 'xpu-kernels', val: r.xpu_us, color: col },
+      { label: op.baseline + ' 基线', val: r.base_us, color: '#607d9f', isXpu: false },
+      { label: 'xpu-kernels', val: r.xpu_us, color: col, isXpu: true },
     ].map((item) => (
-      '<div class="bar-group">' +
+      '<div class="bar-group' + (item.isXpu ? ' is-xpu' : '') + '">' +
       '<div class="bar-label"><span>' + esc(item.label) + '</span><b>' + item.val.toFixed(2) + ' μs</b></div>' +
       '<div class="bar-track"><div class="bar-fill" style="width:' +
       (item.val / maxUs * 100).toFixed(2) + '%;background:' + item.color + '"></div></div>' +
@@ -1398,14 +1435,11 @@ g.pt:focus-visible .pt-halo {
     const Y = (n) => B - (B - T) * (Math.log(n / y0) / logYSpan);
     const yParity = Y(1);
 
-    let svg = '<svg class="scatter" viewBox="0 0 ' + width + ' 462" role="group" aria-label="算子基线耗时与加速比双对数散点图">';
+    let svg = '<svg class="scatter" viewBox="0 0 ' + width + ' 462" role="group" aria-label="算子性能对比双对数散点图">';
+    svg += '<rect x="' + L + '" y="' + T + '" width="' + (R - L) + '" height="' + (B - T) + '" rx="6" fill="#0a1a30" stroke="#1b3452" stroke-width="1"/>';
 
-    if (yParity < B) {
-      svg += '<rect x="' + L + '" y="' + yParity.toFixed(1) + '" width="' + (R - L) + '" height="' +
-        (B - yParity).toFixed(1) + '" fill="#ff9f68" fill-opacity="0.035"/>';
-    }
 
-    svg += '<text x="16" y="20" style="font-weight:600;fill:#b9cde5">加速比</text>';
+    svg += '<text x="' + L + '" y="22" style="font-weight:600;fill:#b9cde5">加速比</text>';
 
     for (const v of xTicks) {
       const px = X(v).toFixed(1);
@@ -1416,14 +1450,15 @@ g.pt:focus-visible .pt-halo {
     for (const v of yTicks) {
       const py = Y(v).toFixed(1);
       const isOne = v === 1;
-      svg += '<path stroke="' + (isOne ? '#6e89a8' : '#162b45') + '" ' +
+      svg += '<path stroke="' + (isOne ? '#6a88a8' : '#162b45') + '" ' +
         (isOne ? 'stroke-width="1.3" stroke-dasharray="6 5"' : 'stroke-width="1"') +
         ' d="M' + L + ' ' + py + 'H' + R + '"/>' +
         '<text x="' + (L - 11) + '" y="' + (Number(py) + 4.5).toFixed(1) + '" text-anchor="end" ' +
         (isOne ? 'style="fill:#b9cde5;font-weight:600"' : '') + '>' + formatTickY(v) + '</text>';
     }
 
-    svg += '<text x="' + R + '" y="448" text-anchor="end" style="fill:#9ab2ce">基线内核耗时 (μs) · 对数刻度</text>';
+    svg += '<text x="' + (R - 8) + '" y="' + (yParity - 6).toFixed(1) + '" text-anchor="end" style="font-size:11px;fill:#7d9bb9">1× 基线</text>';
+    svg += '<text x="' + ((L + R) / 2).toFixed(1) + '" y="448" text-anchor="middle" style="fill:#9ab2ce;font-weight:600">基线耗时 (μs)</text>';
 
     const coords = operators.map((q) => {
       const qr = rowOf(q);
@@ -1491,7 +1526,7 @@ g.pt:focus-visible .pt-halo {
         (sel ? ' stroke="' + qCol + '" stroke-width="2"' : '') + '/>';
 
 
-      if (isComposed(q)) {
+      if (isFusion(q)) {
         svg += '<path class="pt-shape" fill="' + qCol + '" d="M' + x.toFixed(1) + ' ' + (y - 7).toFixed(1) +
           'l7 7 -7 7 -7 -7Z"/>';
       } else {
@@ -1515,7 +1550,7 @@ g.pt:focus-visible .pt-halo {
         'style="--accent:' + qCol + '">' +
         '<div class="tile-top">' +
         '<span class="tile-title">' + esc(q.title) + '</span>' +
-        '<span class="tile-dot" style="color:' + qCol + '">' + (isComposed(q) ? '◆' : '●') + '</span>' +
+        '<span class="tile-dot" style="color:' + qCol + '">' + (isFusion(q) ? '◆' : '●') + '</span>' +
         '</div>' +
         '<div class="tile-shape">' + esc(q.dtype + ' · ' + qr.shape + (isRep ? '' : ' •')) + '</div>' +
         '<div class="tile-bottom">' +
@@ -1656,6 +1691,7 @@ g.pt:focus-visible .pt-halo {
           title: String(item.title || item.api),
           summary: String(item.summary || ''),
           dtype: String(item.dtype || 'BF16'),
+          category: String(item.category || 'optimization'),
           baseline: String(item.baseline || 'CANN'),
           shape: String(item.shape || (rows[0] ? rows[0].shape : '')),
           featured: Boolean(item.featured),

@@ -74,6 +74,7 @@ class HomepageGenerationTests(unittest.TestCase):
             op = ops[e["api"]]
             self.assertIn(data["pages"].rstrip("/") + "/#" + e["api"], block)
             self.assertEqual(op["shape"], e["workload"])
+            self.assertEqual(op["category"], e["category"])
             self.assertEqual(op["baseline"], e.get("baseline_label", "CANN"))
             self.assertEqual([(r["shape"], r["base_us"], r["xpu_us"]) for r in op["rows"]],
                              e["matrix"])
@@ -89,6 +90,7 @@ class HomepageGenerationTests(unittest.TestCase):
         for point in points:
             entry = next(e for e in entries if e["api"] == point["api"])
             self.assertEqual([point["base_us"], point["xpu_us"]], list(entry["result"]["latency_us"]))
+            self.assertEqual(point["category"], entry["category"])
             self.assertEqual(point["baseline"], entry.get("baseline_label", "CANN"))
         self.assertEqual(speedup_map([{"absolute_us": 2.5}]), [])
 
@@ -99,12 +101,14 @@ class HomepageGenerationTests(unittest.TestCase):
         entries, _ = catalog()
         block = homepage()
         self.assertNotIn("任务数", block)
-        native, composed = block.split("对比单算子拼接", 1)
+        self.assertIn("### ⚡ 算子优化", block)
+        self.assertNotIn("对比单算子拼接", block)
+        optimized, fused = block.split("### 🔥 融合算子", 1)
         header = "| 算子 | 加速比 | 典型输入 | 基线 → XPU（μs） |"
         measured = [entry for entry in homepage_entries(entries) if "result" in entry]
         groups = (
-            (native, [e for e in measured if e.get("baseline_label") != "单算子拼接"]),
-            (composed, [e for e in measured if e.get("baseline_label") == "单算子拼接"]),
+            (optimized, [e for e in measured if e["category"] == "optimization"]),
+            (fused, [e for e in measured if e["category"] == "fusion"]),
         )
         for section, expected in groups:
             lines = section.splitlines()
@@ -138,6 +142,26 @@ class HomepageGenerationTests(unittest.TestCase):
         self.assertNotRegex(block, r"\d+ 个算子\*\*")
         self.assertNotIn("totalCases", page_html)
         self.assertNotIn("个算子", page_html)
+
+    def test_homepage_section_order(self):
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        sections = ['id="top"', 'id="benchmarks"', 'benchmark-speedups.gif', 'id="operators"',
+                    '### ⚡ 算子优化', '### 🔥 融合算子', 'id="quick-start"', 'id="inside"', '(LICENSE)']
+        positions = [text.index(section) for section in sections]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_category_is_independent_of_baseline(self):
+        import json
+        from render_homepage_performance import benchmarks_json
+
+        entries, _ = catalog()
+        item = dict(next(e for e in entries if e["api"] == "rms_norm"), category="fusion")
+        block = homepage(([item], [item["api"]]))
+        self.assertIn("### 🔥 融合算子", block)
+        self.assertNotIn("### ⚡ 算子优化", block)
+        for record in (speedup_map([item])[0], json.loads(benchmarks_json([item]))["operators"][0]):
+            self.assertEqual(record["category"], "fusion")
+            self.assertEqual(record["baseline"], "CANN")
 
     def test_absolute_measurement_never_becomes_speedup(self):
         entry = dict(api="demo", title="Demo", summary="Fixed case", shape=[16, 128],

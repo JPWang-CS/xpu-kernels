@@ -147,7 +147,8 @@ def speedup_map(entries):
         base, xpu = entry["result"]["latency_us"]
         shape = entry.get("workload") or "×".join(map(str, entry["shape"]))
         points.append(dict(api=entry["api"], title=entry["title"], shape=shape,
-                           dtype=input_dtype(entry), baseline=entry.get("baseline_label", "CANN"),
+                           dtype=input_dtype(entry), category=entry["category"],
+                           baseline=entry.get("baseline_label", "CANN"),
                            base_us=base, xpu_us=xpu, source=entry["source"]))
     return sorted(points, key=lambda p: p["base_us"])
 
@@ -155,88 +156,232 @@ def speedup_map(entries):
 def plot_speedups(plt, points):
     """Keep the measured coordinates fixed while the inspector cycles through cases."""
     from PIL import Image
+    from matplotlib import patheffects
+    from matplotlib.patches import FancyBboxPatch, Rectangle
     from matplotlib.ticker import NullLocator
-    from matplotlib.patches import Rectangle
     import numpy as np
 
-    bg, white, muted = "#081528", "#EFF6FF", "#A6BBD4"
-    cyan, purple = "#42E7DD", "#B699FF"
-    fig = plt.figure(figsize=(14, 6.5), dpi=100, facecolor=bg)
-    ax = fig.add_axes([.068, .238, .886, .606], facecolor=bg)
+    bg, plot_bg, footer_bg = "#071324", "#0A1A30", "#0C1E36"
+    border, grid_color = "#1B3452", "#162C46"
+    white, secondary, muted = "#F0F6FF", "#C3D4EA", "#8CA5C4"
+    cyan, purple = "#3EE8DC", "#B69AFF"
+
+    fig_w, fig_h = 14.0, 6.8
+    aspect = fig_w / fig_h
+    fig = plt.figure(figsize=(fig_w, fig_h), dpi=100, facecolor=bg)
+    ax = fig.add_axes([.072, .252, .892, .600], facecolor=plot_bg)
     ax.set(xscale="log", yscale="log")
-    ax.set_xlim(min(14, points[0]["base_us"] * .7), max(8500, points[-1]["base_us"] * 1.6))
+
+    xs = [p["base_us"] for p in points]
     ratios = [p["base_us"] / p["xpu_us"] for p in points]
-    ax.set_ylim(min(.77, min(ratios) * .78), max(21, max(ratios) * 1.4))
-    ax.set_xticks([20, 50, 100, 200, 500, 1000, 2000, 5000],
-                  ["20", "50", "100", "200", "500", "1,000", "2,000", "5,000"])
-    ax.set_yticks([1, 2, 4, 8, 16], ["1×", "2×", "4×", "8×", "16×"])
+    x_min = min(14.0, min(xs) * .65)
+    x_max = max(8500.0, max(xs) * 1.45)
+    y_min = min(.75, min(ratios) * .78)
+    y_max = max(20.0, max(ratios) * 1.42)
+    ax.set_xlim(x_min, x_max)
+    ax.set_ylim(y_min, y_max)
+
+    x_ticks = [m * (10 ** exp) for exp in range(-1, 7) for m in (1, 2, 5)
+               if x_min * 1.12 <= m * (10 ** exp) <= x_max * .94]
+    y_ticks = [2 ** k for k in range(-3, 9) if y_min * 1.06 <= 2 ** k <= y_max * .94]
+    if 1 not in y_ticks:
+        y_ticks = sorted(y_ticks + [1])
+    ax.set_xticks(x_ticks, [f"{int(v):,}" if v >= 1000 else (f"{int(v)}" if v >= 1 else f"{v:g}") for v in x_ticks])
+    ax.set_yticks(y_ticks, [f"{int(v)}×" if v >= 1 else f"{v:g}×" for v in y_ticks])
     ax.xaxis.set_minor_locator(NullLocator())
     ax.yaxis.set_minor_locator(NullLocator())
-    ax.tick_params(colors=muted, labelsize=13, length=0, pad=11)
-    ax.spines[:].set_visible(False)
-    ax.grid(color="#1C324A", linewidth=.85)
-    ax.axhline(1, color="#7793B0", ls=(0, (5, 5)), lw=1.2)
-    fig.text(.036, .925, "算子加速比", fontsize=23, color=white, weight="bold", va="center")
-    fig.text(.185, .924, "Ascend 950DT   /   msprof", fontsize=15, color=muted, va="center")
-    for x, color, marker, name in ((.67, cyan, "o", "CANN 原生算子"), (.84, purple, "D", "单算子拼接")):
-        fig.add_artist(plt.Line2D([x], [.924], transform=fig.transFigure, marker=marker,
-                                 ms=10, color=color, ls="none"))
-        fig.text(x+.015, .924, name, va="center", fontsize=14, color=white)
-    fig.text(.96, .164, "基线耗时 (μs)   /   双对数刻度", ha="right", color=muted, fontsize=12)
-    fig.add_artist(Rectangle((0, 0), 1, .132, transform=fig.transFigure, color="#10243C"))
-    shifts = {"engram_mhc": (-15, 0), "engram_mhc_backward": (-15, 6),
-              "gemm_syrk": (-14, -17), "muon_gram_ns": (-15, 12)}
-    labels = []
-    for p, ratio in zip(points, ratios):
-        x = p["base_us"]
-        color, marker = (purple, "D") if p["baseline"] == "单算子拼接" else (cyan, "o")
-        ax.scatter(x, ratio, s=340, c=color, alpha=.13, linewidth=0, zorder=3)
-        ax.scatter(x, ratio, marker=marker, s=85, c=color, linewidth=0, zorder=4)
-        dx, dy = shifts.get(p["api"], (15, 0))
-        labels.append(ax.annotate(p["title"], (x, ratio), xytext=(dx, dy), textcoords="offset points",
-                    animated=True, fontsize=13.5, va="center", ha="right" if dx < 0 else "left"))
-    ring, = ax.plot([], [], "o", mfc="none", mew=1.5, zorder=5)
-    guide, = ax.plot([], [], lw=1, ls=(0, (3, 4)), alpha=.45)
-    progress = Rectangle((0, 0), 0, .005, transform=fig.transFigure)
+    ax.tick_params(colors=muted, labelsize=12, length=0, pad=9)
+    for spine in ax.spines.values():
+        spine.set_visible(True)
+        spine.set_color(border)
+        spine.set_linewidth(1.0)
+    ax.set_axisbelow(True)
+    ax.grid(True, color=grid_color, linewidth=.85, zorder=0)
+    ax.axhline(1.0, color="#6A88A8", ls=(0, (6, 5)), lw=1.25, zorder=1)
+    ax.text(x_max * .95, 1.03, "1× 基线", color="#7D9BB9", fontsize=10,
+            ha="right", va="bottom", zorder=1)
 
-    def field(x, size, **kw):
-        return fig.text(x, .065, "", size=size, va="center", color=white, **kw)
-    number = field(.034, 13)
-    title = field(.109, 16, weight="bold")
-    shape = field(.405, 13)
-    times = field(.865, 15, ha="right")
-    gain = field(.966, 20, ha="right", weight="bold")
+    fig.text(.036, .935, "算子性能对比", fontsize=21, color=white, weight="bold", va="center")
+    fig.text(.217, .932, "Ascend 950DT · msprof · 双对数坐标", fontsize=11.5, color=muted, va="center")
+    for pill_x, color, marker, name in ((.734, cyan, "o", "算子优化"), (.856, purple, "D", "融合算子")):
+        fig.add_artist(FancyBboxPatch(
+            (pill_x, .900), .108, .056,
+            boxstyle="round,pad=0,rounding_size=0.006", mutation_aspect=aspect,
+            transform=fig.transFigure, facecolor="#0D2038", edgecolor=border, linewidth=1.0
+        ))
+        fig.add_artist(plt.Line2D(
+            [pill_x + .019], [.928], transform=fig.transFigure,
+            marker=marker, ms=8.5 if marker == "o" else 7.5, color=color, ls="none"
+        ))
+        fig.text(pill_x + .035, .928, name, va="center", fontsize=12.5, color=white)
+
+    fig.text(.072, .864, "加速比", fontsize=11.5, color=secondary, weight="bold", ha="left", va="bottom")
+    fig.text(.518, .180, "基线耗时 (μs)", fontsize=11.5, color=secondary, weight="bold", ha="center", va="center")
+
+    point_styles = []
+    for p, ratio in zip(points, ratios):
+        is_fusion = p["category"] == "fusion"
+        color, marker = (purple, "D") if is_fusion else (cyan, "o")
+        point_styles.append((is_fusion, color, marker))
+        ax.scatter(p["base_us"], ratio, s=360, c=color, alpha=.14, linewidth=0, zorder=3)
+        ax.scatter(p["base_us"], ratio, marker=marker, s=76 if is_fusion else 92,
+                   c=color, edgecolors=plot_bg, linewidths=1.0, zorder=4)
+
+    fig.add_artist(FancyBboxPatch(
+        (.036, .024), .928, .120,
+        boxstyle="round,pad=0,rounding_size=0.008", mutation_aspect=aspect,
+        transform=fig.transFigure, facecolor=footer_bg, edgecolor="#1E3A5C", linewidth=1.1
+    ))
+    for div_x in (.515, .846):
+        fig.add_artist(plt.Line2D(
+            [div_x, div_x], [.042, .126], transform=fig.transFigure,
+            color="#1E3A5C", linewidth=1.0
+        ))
+    arrow_txt = fig.text(.703, .058, "→", size=14.5, va="center", ha="center", color=muted)
+    xpu_lbl = fig.text(.824, .108, "xpu-kernels", size=10.5, va="center", ha="right", color=muted)
+    gain_lbl = fig.text(.948, .108, "加速比", size=10.5, va="center", ha="right", color=muted)
+
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    plot_box = ax.get_window_extent(renderer)
+    p_left, p_bottom, p_right, p_top = plot_box.x0, plot_box.y0, plot_box.x1, plot_box.y1
+    coords = [ax.transData.transform((p["base_us"], r)) for p, r in zip(points, ratios)]
+    y_parity = ax.transData.transform((x_min, 1.0))[1]
+
+    label_sizes = []
+    for p in points:
+        probe = fig.text(.5, .5, p["title"], fontsize=12.5, weight="bold")
+        bb = probe.get_window_extent(renderer)
+        label_sizes.append((bb.width + 6, bb.height + 4))
+        probe.remove()
+
+    crowd_order = sorted(
+        range(len(points)),
+        key=lambda i: sum(
+            1.0 / (1.0 + ((coords[i][0] - coords[k][0]) ** 2 + (coords[i][1] - coords[k][1]) ** 2) / 2400.0)
+            for k in range(len(points)) if k != i
+        ),
+        reverse=True,
+    )
+    pt_scale = fig.dpi / 72.0
+    placed_boxes = []
+    placed_offsets = {}
+    for i in crowd_order:
+        px, py = coords[i]
+        lw, lh = label_sizes[i]
+        pref = -1 if px > p_left + (p_right - p_left) * .62 else 1
+        best, best_cost = None, float("inf")
+        for dy_pt in (0, 18, -18, 34, -34, 52, -52, 70, -70):
+            for dx_pt in (13, 22, 34, 48):
+                for direction in (pref, -pref):
+                    ax_px = px + direction * dx_pt * pt_scale
+                    ay_px = py + dy_pt * pt_scale
+                    bx0 = ax_px - 2 if direction == 1 else ax_px - lw + 2
+                    bx1 = bx0 + lw
+                    by0 = ay_px - lh / 2.0
+                    by1 = ay_px + lh / 2.0
+                    cost = math.hypot(dx_pt - 13, dy_pt * 1.15) + (8.0 if direction != pref else 0.0)
+                    if bx0 < p_left + 8:
+                        cost += 2e6 + (p_left + 8 - bx0) * 1000
+                    if bx1 > p_right - 8:
+                        cost += 2e6 + (bx1 - (p_right - 8)) * 1000
+                    if by0 < p_bottom + 8:
+                        cost += 2e6 + (p_bottom + 8 - by0) * 1000
+                    if by1 > p_top - 8:
+                        cost += 2e6 + (by1 - (p_top - 8)) * 1000
+                    if by0 < y_parity + 4 and by1 > y_parity - 4:
+                        cost += 16.0
+                    for qx, qy in coords:
+                        cx = max(bx0 - 4, min(qx, bx1 + 4))
+                        cy = max(by0 - 3, min(qy, by1 + 3))
+                        d2 = (qx - cx) ** 2 + (qy - cy) ** 2
+                        if d2 < 196.0:
+                            cost += 8e5 + (196.0 - d2) * 500
+                    for obx0, oby0, obx1, oby1 in placed_boxes:
+                        ox = min(bx1 + 5, obx1) - max(bx0 - 5, obx0)
+                        oy = min(by1 + 3, oby1) - max(by0 - 3, oby0)
+                        if ox > 0 and oy > 0:
+                            cost += 2e6 + ox * oy * 600
+                    if cost < best_cost:
+                        best_cost = cost
+                        best = (direction * dx_pt, dy_pt, direction, ax_px, ay_px, (bx0, by0, bx1, by1))
+        placed_offsets[i] = best
+        placed_boxes.append(best[5])
+
+    halo = [patheffects.withStroke(linewidth=3.5, foreground=plot_bg)]
+    labels = []
+    for i, (p, ratio) in enumerate(zip(points, ratios)):
+        dx_pt, dy_pt, direction, ax_px, ay_px, _ = placed_offsets[i]
+        px, py = coords[i]
+        _, color, _ = point_styles[i]
+        dist = math.hypot(ax_px - px, ay_px - py)
+        if dist > 20.0:
+            ux, uy = (ax_px - px) / dist, (ay_px - py) / dist
+            sx, sy = ax.transData.inverted().transform((px + ux * 9.0, py + uy * 9.0))
+            ex, ey = ax.transData.inverted().transform((ax_px - direction * 3.0, ay_px))
+            ax.plot([sx, ex], [sy, ey], color=color, alpha=.42, lw=.9, zorder=2)
+        labels.append(ax.annotate(
+            p["title"], (p["base_us"], ratio), xytext=(dx_pt, dy_pt),
+            textcoords="offset points", animated=True, fontsize=12.5,
+            va="center", ha="left" if direction == 1 else "right",
+            path_effects=halo, zorder=6
+        ))
+
+    ring, = ax.plot([], [], "o", mfc="none", mew=1.8, zorder=5, animated=True)
+    guide, = ax.plot([], [], lw=1.0, ls=(0, (3, 4)), alpha=.48, zorder=2, animated=True)
+    progress = Rectangle((.044, .024), 0, .0045, transform=fig.transFigure, lw=0, animated=True)
+    fig.add_artist(progress)
+    cat_dot = plt.Line2D([.056], [.084], transform=fig.transFigure, marker="o", ms=9, ls="none", animated=True)
+    fig.add_artist(cat_dot)
+
+    def field(x, y, size, color=white, **kw):
+        return fig.text(x, y, "", size=size, va="center", color=color, animated=True, **kw)
+
+    title_txt = field(.074, .104, 16, weight="bold")
+    meta_txt = field(.074, .058, 11.5, color=muted)
+    base_lbl = field(.675, .108, 10.5, ha="right", color=muted)
+    base_val = field(.675, .058, 15.5, ha="right", color=secondary, weight="bold")
+    xpu_val = field(.824, .058, 15.5, ha="right", weight="bold")
+    gain_val = field(.948, .058, 21, ha="right", weight="bold")
+
     fig.canvas.draw()
     canvas = fig.canvas.copy_from_bbox(fig.bbox)
+    renderer = fig.canvas.get_renderer()
     frames, delays = [], []
     for i, (p, ratio) in enumerate(zip(points, ratios)):
-        color = purple if p["baseline"] == "单算子拼接" else cyan
+        is_fusion, color, marker = point_styles[i]
+        cat_name = "融合算子" if is_fusion else "算子优化"
         ring.set_data([p["base_us"]], [ratio])
         ring.set_color(color)
-        guide.set_data([ax.get_xlim()[0], p["base_us"], p["base_us"]],
-                       [ratio, ratio, ax.get_ylim()[0]])
+        guide.set_data([x_min, p["base_us"], p["base_us"]], [ratio, ratio, y_min])
         guide.set_color(color)
-        progress.set_width((i + 1) / len(points))
+        progress.set_width(.912 * (i + 1) / len(points))
         progress.set_facecolor(color)
+        cat_dot.set_marker(marker)
+        cat_dot.set_markersize(8.5 if is_fusion else 9.5)
+        cat_dot.set_color(color)
         for j, label in enumerate(labels):
-            label.set_color(color if i == j else "#CDDBEC")
+            label.set_color(color if i == j else "#D4E3F5")
             label.set_weight("bold" if i == j else "normal")
-        number.set_text(f"{i+1:02d} / {len(points):02d}")
-        number.set_color(color)
-        title.set_text(p["title"])
-        shape.set_text(f"{p['dtype']}  ·  {p['shape']}")
-        shape.set_color(muted)
-        times.set_text(f"{p['base_us']:.2f} → {p['xpu_us']:.2f} μs")
-        gain.set_text(f"{ratio:.2f}×")
-        gain.set_color(color)
-        for left, right in zip((number, title, shape, times), (title, shape, times, gain)):
-            if left.get_window_extent().x1 >= right.get_window_extent().x0:
+        title_txt.set_text(p["title"])
+        meta_txt.set_text(f"{cat_name}  ·  {p['dtype']}  ·  {p['shape']}")
+        base_lbl.set_text("基线耗时")
+        base_val.set_text(f"{p['base_us']:.2f} μs")
+        xpu_val.set_text(f"{p['xpu_us']:.2f} μs")
+        gain_val.set_text(f"{ratio:.2f}×")
+        gain_val.set_color(color)
+        for left, right in (
+            (title_txt, base_lbl), (base_lbl, xpu_lbl), (xpu_lbl, gain_lbl),
+            (meta_txt, base_val), (base_val, arrow_txt), (arrow_txt, xpu_val), (xpu_val, gain_val),
+        ):
+            if left.get_window_extent(renderer).x1 >= right.get_window_extent(renderer).x0:
                 raise ValueError(f"speedup footer overlap: {p['api']}")
         for size, alpha, delay in [(17, .95, 100), (21, .78, 100), (25, .45, 100), (21, .78, 100), (18, 1, 2000)]:
             fig.canvas.restore_region(canvas)
             ring.set_markersize(size)
             ring.set_alpha(alpha)
-            for artist in (guide, ring, *labels, number, title, shape, times, gain, progress):
+            for artist in (guide, ring, *labels, cat_dot, title_txt, meta_txt,
+                           base_lbl, base_val, xpu_val, gain_val, progress):
                 fig.draw_artist(artist)
             frame = Image.fromarray(np.asarray(fig.canvas.buffer_rgba())).convert("RGB")
             if not frames:

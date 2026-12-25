@@ -80,28 +80,25 @@ def homepage(snapshot=None):
     sections = ['<a id="benchmarks"></a>']
     if has_results:
         sections.append(
-            "[![Ascend 950DT 典型输入的基线耗时与加速比，按基线耗时从低到高轮播]"
-            f"(docs/assets/benchmark-speedups.gif)]({PAGES_URL})"
+            f"[![Ascend 950DT 算子性能对比](docs/assets/benchmark-speedups.gif)]({PAGES_URL})"
         )
         sections.append(
             '<div align="center">\n\n'
-            f'<kbd> <a href="{PAGES_URL}"><b>🧭 打开交互式性能图 ↗</b></a> </kbd>'
+            f'<kbd> <a href="{PAGES_URL}"><b>🧭 交互式性能图 ↗</b></a> </kbd>'
             '\n\n</div>'
         )
     if any(e.get("featured") for e in measured):
-        sections.append("<details>\n<summary>查看 RMSNorm 与 mHC Post Backward 耗时对比</summary>\n\n"
-                        "![Ascend 950DT · RMSNorm 和 mHC Post Backward 与 CANN 原生内核对照](docs/assets/benchmark-featured.png)\n\n</details>")
-    sections.extend(['<a id="operators"></a>', "## ⚡ Ascend 950DT 性能实测"])
+        sections.append("<details>\n<summary>RMSNorm 与 mHC Post Backward 耗时对比</summary>\n\n"
+                        "![Ascend 950DT · RMSNorm 与 mHC Post Backward 耗时对比](docs/assets/benchmark-featured.png)\n\n</details>")
+    sections.extend(['<a id="operators"></a>', "## Ascend 950DT 性能实测"])
     if measured:
-        if has_results:
-            sections.append("展开算子查看接口与耗时，点击加速比阅读优化方案，点击 ↗ 在图中定位。")
         sections.append(overview(measured, [e["api"] for e in measured]))
     if has_results:
-        sections.append("> `msprof` 统计每次调用的内核总耗时，表中取中位数。加速比 = 基线耗时 ÷ XPU 耗时。")
+        sections.append("> 耗时取 msprof 记录的单次调用内核总耗时中位数。")
         sections.append('<div align="center">\n\n'
-                        '[📊 **完整性能表 · NPU / GPU**](docs/performance/kernel-matrix.md)'
-                        '　 ·　 [🧪 **复现实验**](docs/benchmarking.md#同卡配对测量)'
-                        '　 ·　 [🔎 **对照代码**](src/xpu_kernels/_profile_baselines.py)\n\n</div>')
+                        '[📊 **完整性能表**](docs/performance/kernel-matrix.md)'
+                        '　 ·　 [🧪 **基准复现**](docs/benchmarking.md#同卡配对测量)'
+                        '　 ·　 [🔎 **对照实现**](src/xpu_kernels/_profile_baselines.py)\n\n</div>')
     return "\n\n".join(sections)
 
 

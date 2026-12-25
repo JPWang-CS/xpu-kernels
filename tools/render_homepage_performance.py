@@ -22,6 +22,7 @@ def benchmarks_json(entries):
             raise ValueError(f"{item['api']}: representative shape missing from matrix rows")
         record = {
             "api": item["api"],
+            "category": item["category"],
             "title": item.get("title", item["api"]),
             "summary": item["summary"],
             "dtype": input_dtype(item),

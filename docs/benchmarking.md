@@ -104,7 +104,7 @@ benchmark JSONL 保存原始采样和环境信息，目录及字段说明见[记
 
 ### 发布一个算子的代表结果
 
-同一算子的分块、流水和调度方案共用一个公开 API、一个文档目录和一条[算子清单](../tools/operator_catalog.json)记录。发布时只保留胜出的优化方案，原生基线用于对照和必要的回退。先按实际负载选定典型输入，避免按加速比反选 shape。首页按 CANN 原生算子和单算子拼接分表，组内按清单顺序展示。展开算子名可查看接口链接，点击加速比可查看优化说明，全部形状见[内核实测](performance/kernel-matrix.md)。[完整索引](operators/README.md) 展示所有行。
+同一算子的分块、流水和调度方案共用一个公开 API、一个文档目录和一条[算子清单](../tools/operator_catalog.json)记录。发布时只保留胜出的优化方案，原生基线用于对照和必要的回退。先按实际负载选定典型输入，避免按加速比反选 shape。在清单中用 `category` 指定首页分组。算子优化（`optimization`）用青色圆点，融合算子（`fusion`）用紫色菱形。动图和交互页沿用同一分类。对照实现由 `baseline_label` 和实测记录确定。展开算子名可查看接口链接，点击加速比可查看优化说明，全部形状见[内核实测](performance/kernel-matrix.md)。[完整索引](operators/README.md) 展示所有行。
 
 - 尚无独立设备测量时，填写 `api`、`summary`、`shape`、`scope`、`status`。组合路径的耗时只放在详情页。
 - 只有独立耗时时，设置 `absolute_only: true`，用 `source` 指向该算子所有已验证输入的内核记录。发布前核对设备、形状、数据类型、精度输出和每组的 20 次测量。此类数据只展示绝对延迟。

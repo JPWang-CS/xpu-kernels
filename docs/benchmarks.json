@@ -6,6 +6,7 @@
   "operators": [
     {
       "api": "rms_norm",
+      "category": "optimization",
       "title": "RMSNorm",
       "summary": "RMS 归一化",
       "dtype": "BF16",
@@ -27,6 +28,7 @@
     },
     {
       "api": "mhc_post_backward",
+      "category": "optimization",
       "title": "mHC Post Backward",
       "summary": "mHC 四路梯度",
       "dtype": "BF16",
@@ -118,6 +120,7 @@
     },
     {
       "api": "gemm_syrk",
+      "category": "optimization",
       "title": "GEMM SYRK",
       "summary": "对称自乘与残差融合",
       "dtype": "BF16",
@@ -184,6 +187,7 @@
     },
     {
       "api": "fused_quant_payload",
+      "category": "fusion",
       "title": "Quant Payload",
       "summary": "量化与通信打包",
       "dtype": "BF16",
@@ -200,6 +204,7 @@
     },
     {
       "api": "fused_send_slots",
+      "category": "fusion",
       "title": "Send Slots",
       "summary": "专家结果槽位整理",
       "dtype": "BF16",
@@ -216,6 +221,7 @@
     },
     {
       "api": "fused_owner_combine",
+      "category": "fusion",
       "title": "Owner Combine",
       "summary": "专家输出加权合并",
       "dtype": "BF16",
@@ -232,6 +238,7 @@
     },
     {
       "api": "muon_gram_ns",
+      "category": "fusion",
       "title": "Muon Gram-NS",
       "summary": "Muon 五轮正交化",
       "dtype": "BF16",
@@ -258,6 +265,7 @@
     },
     {
       "api": "engram_mhc",
+      "category": "fusion",
       "title": "Engram mHC",
       "summary": "Engram 四路残差融合",
       "dtype": "BF16",
@@ -284,6 +292,7 @@
     },
     {
       "api": "engram_mhc_backward",
+      "category": "fusion",
       "title": "Engram mHC Backward",
       "summary": "Engram 四路残差反向",
       "dtype": "BF16",

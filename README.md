@@ -3,7 +3,7 @@
 
 <p><img src="docs/assets/xpu-kernels-banner.png" width="100%" alt="xpu-kernels · GPU / NPU Kernel Library"></p>
 
-**大模型训练与推理的 PyTorch 算子库，支持 Ascend NPU 和 NVIDIA GPU**
+**面向 Ascend NPU 与 NVIDIA GPU 的 PyTorch 算子库**
 
 <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.10%2B-3479B9?logo=python&amp;logoColor=FFD64A&amp;style=for-the-badge&amp;labelColor=101E35" alt="Python 3.10+"></a>
 <a href="src/xpu_kernels"><img src="https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&amp;logoColor=white&amp;style=for-the-badge&amp;labelColor=101E35" alt="PyTorch"></a>
@@ -11,35 +11,33 @@
 <a href="docs/getting-started.md#nvidia-gpu"><img src="https://img.shields.io/badge/NVIDIA-GPU-548600?logo=nvidia&amp;logoColor=8BCE00&amp;style=for-the-badge&amp;labelColor=101E35" alt="NVIDIA GPU"></a>
 <a href="docs/repository-layout.md"><img src="https://img.shields.io/badge/DeepJIT-7253CD?style=for-the-badge" alt="DeepJIT"></a>
 
-<kbd> <a href="#benchmarks"><b>⚡ 性能实测</b></a> </kbd>　<kbd> <a href="#operators"><b>🧩 算子目录</b></a> </kbd>　<kbd> <a href="#quick-start"><b>🚀 快速上手</b></a> </kbd>　<kbd> <a href="docs/operators/README.md"><b>📚 API 文档</b></a> </kbd>　<kbd> <a href="#inside"><b>🔬 内核拆解</b></a> </kbd>
+<kbd> <a href="#benchmarks"><b>⚡ 性能对比</b></a> </kbd>　<kbd> <a href="#operators"><b>🧩 算子列表</b></a> </kbd>　<kbd> <a href="#quick-start"><b>🚀 快速上手</b></a> </kbd>　<kbd> <a href="docs/operators/README.md"><b>📚 算子文档</b></a> </kbd>　<kbd> <a href="#inside"><b>🔬 内核拆解</b></a> </kbd>
 
 </div>
 
 <!-- BEGIN homepage-performance -->
 <a id="benchmarks"></a>
 
-[![Ascend 950DT 典型输入的基线耗时与加速比，按基线耗时从低到高轮播](docs/assets/benchmark-speedups.gif)](https://jpwang-cs.github.io/xpu-kernels/)
+[![Ascend 950DT 算子性能对比](docs/assets/benchmark-speedups.gif)](https://jpwang-cs.github.io/xpu-kernels/)
 
 <div align="center">
 
-<kbd> <a href="https://jpwang-cs.github.io/xpu-kernels/"><b>🧭 打开交互式性能图 ↗</b></a> </kbd>
+<kbd> <a href="https://jpwang-cs.github.io/xpu-kernels/"><b>🧭 交互式性能图 ↗</b></a> </kbd>
 
 </div>
 
 <details>
-<summary>查看 RMSNorm 与 mHC Post Backward 耗时对比</summary>
+<summary>RMSNorm 与 mHC Post Backward 耗时对比</summary>
 
-![Ascend 950DT · RMSNorm 和 mHC Post Backward 与 CANN 原生内核对照](docs/assets/benchmark-featured.png)
+![Ascend 950DT · RMSNorm 与 mHC Post Backward 耗时对比](docs/assets/benchmark-featured.png)
 
 </details>
 
 <a id="operators"></a>
 
-## ⚡ Ascend 950DT 性能实测
+## Ascend 950DT 性能实测
 
-展开算子查看接口与耗时，点击加速比阅读优化方案，点击 ↗ 在图中定位。
-
-### 🔹 对比 CANN 原生算子
+### ⚡ 算子优化
 
 | 算子 | 加速比 | 典型输入 | 基线 → XPU（μs） |
 | :--- | ---: | :--- | ---: |
@@ -47,7 +45,7 @@
 | <details><summary>mHC Post Backward</summary>mHC 四路梯度<br>单次节省 206.25 μs<br><a href="docs/operators/mhc_post_backward/README.md">接口与示例</a></details> | [**3.31×**](docs/operators/mhc_post_backward/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#mhc_post_backward) | BF16 · 2048×4×6144 | 295.69 → 89.44 |
 | <details><summary>GEMM SYRK</summary>对称自乘与残差融合<br>单次节省 1637.81 μs<br><a href="docs/operators/gemm_syrk/README.md">接口与示例</a></details> | [**1.85×**](docs/operators/gemm_syrk/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#gemm_syrk) | BF16 · 5×4608×7168 | 3556.11 → 1918.30 |
 
-### 🔸 对比单算子拼接
+### 🔥 融合算子
 
 | 算子 | 加速比 | 典型输入 | 基线 → XPU（μs） |
 | :--- | ---: | :--- | ---: |
@@ -58,11 +56,11 @@
 | <details><summary>Engram mHC</summary>Engram 四路残差融合<br>单次节省 3308.06 μs<br><a href="docs/operators/engram_mhc/README.md">接口与示例</a></details> | [**3.18×**](docs/operators/engram_mhc/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#engram_mhc) | BF16 · 4096×4×3584 | 4823.06 → 1515.00 |
 | <details><summary>Engram mHC Backward</summary>Engram 四路残差反向<br>单次节省 2311.67 μs<br><a href="docs/operators/engram_mhc_backward/README.md">接口与示例</a></details> | [**4.54×**](docs/operators/engram_mhc_backward/optimization.md) [↗](https://jpwang-cs.github.io/xpu-kernels/#engram_mhc_backward) | BF16 · 1024×4×3584 | 2965.11 → 653.44 |
 
-> `msprof` 统计每次调用的内核总耗时，表中取中位数。加速比 = 基线耗时 ÷ XPU 耗时。
+> 耗时取 msprof 记录的单次调用内核总耗时中位数。
 
 <div align="center">
 
-[📊 **完整性能表 · NPU / GPU**](docs/performance/kernel-matrix.md)　 ·　 [🧪 **复现实验**](docs/benchmarking.md#同卡配对测量)　 ·　 [🔎 **对照代码**](src/xpu_kernels/_profile_baselines.py)
+[📊 **完整性能表**](docs/performance/kernel-matrix.md)　 ·　 [🧪 **基准复现**](docs/benchmarking.md#同卡配对测量)　 ·　 [🔎 **对照实现**](src/xpu_kernels/_profile_baselines.py)
 
 </div>
 <!-- END homepage-performance -->
@@ -79,7 +77,7 @@ cd xpu-kernels
 <details>
 <summary>🔴 <b>Ascend NPU</b>　·　DeepJIT + Ascend C</summary>
 
-安装匹配的 PyTorch 和 torch_npu，手动加载 CANN，然后执行以下命令。
+安装匹配的 PyTorch 和 torch_npu，手动加载 CANN 环境。
 
 ```bash
 python -m pip install -e .
@@ -91,7 +89,7 @@ xpu-kernels build --backend npu
 <details>
 <summary>🟢 <b>NVIDIA GPU</b>　·　CUDA C++ / Triton / TileLang</summary>
 
-准备好 CUDA Toolkit 和支持 C++20 的编译器。GPU 支持 RMSNorm 和 mHC Post Backward。
+GPU 支持 RMSNorm 和 mHC Post Backward。构建需要 CUDA Toolkit 和支持 C++20 的编译器。
 
 ```bash
 python -m pip install -e '.[gpu]'
@@ -100,7 +98,7 @@ xpu-kernels build --backend gpu
 
 </details>
 
-### 在昇腾上运行 RMSNorm
+### 调用示例（Ascend NPU）
 
 ```python
 import torch
@@ -124,7 +122,7 @@ y = rms_norm(x, weight)
 
 **🧊 RMSNorm**
 
-整行输入只读一次。平方和归约与归一化共用片上数据。
+整行输入单次读取，归约与归一化复用片上数据。
 
 [整行复用 →](docs/operators/rms_norm/optimization.md)
 
@@ -133,7 +131,7 @@ y = rms_norm(x, weight)
 
 **🌀 mHC Post Backward**
 
-Cube 合批处理 4 个 token，Vector 复用 `grad_y` 计算三项梯度。
+Cube 合批 4 个 token，Vector 复用 `grad_y` 计算三项梯度。
 
 [反向数据流 →](docs/operators/mhc_post_backward/optimization.md)
 
@@ -142,7 +140,7 @@ Cube 合批处理 4 个 token，Vector 复用 `grad_y` 计算三项梯度。
 
 **📦 MoE**
 
-三个内核分别处理 INT8 量化打包、专家槽位整理和加权合并。
+三个融合内核分别完成 INT8 量化打包、槽位整理与加权合并。
 
 [打包](docs/operators/fused_quant_payload/optimization.md) · [槽位](docs/operators/fused_send_slots/optimization.md) · [合并](docs/operators/fused_owner_combine/optimization.md)
 
