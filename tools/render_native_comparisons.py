@@ -71,9 +71,10 @@ def rms_records():
 
 
 def homepage(snapshot=None):
-    from homepage_catalog import catalog, overview, render_catalog
+    from homepage_catalog import catalog, homepage_entries, overview, render_catalog
     entries, exports = snapshot if snapshot is not None else catalog()
     render_catalog(entries, exports)
+    entries = homepage_entries(entries)
     measured = [e for e in entries if "result" in e or "absolute_us" in e]
     total = sum(len(e.get("matrix", [])) for e in measured)
     gpu = sum(len(e.get("gpu", {})) for e in measured)
@@ -89,7 +90,7 @@ def homepage(snapshot=None):
         )
         sections.append(
             '<div align="center">\n\n'
-            f'<kbd> <a href="{PAGES_URL}"><b>🧭 打开交互图 · 选择算子和输入尺寸 ↗</b></a> </kbd>'
+            f'<kbd> <a href="{PAGES_URL}"><b>🧭 打开交互式性能图 ↗</b></a> </kbd>'
             '\n\n</div>'
         )
     if any(e.get("featured") for e in measured):
@@ -98,7 +99,7 @@ def homepage(snapshot=None):
     sections.extend(['<a id="operators"></a>', "## ⚡ Ascend 950DT 性能实测"])
     if measured:
         if any("result" in e for e in measured):
-            sections.append("展开算子名查看接口和耗时变化，点击加速比查看优化方案，点击 ↗ 在图中定位。")
+            sections.append("展开算子查看接口与耗时，点击加速比阅读优化方案，点击 ↗ 在图中定位。")
         sections.append(overview(measured, [e["api"] for e in measured]))
     if total:
         for item in measured:
@@ -106,15 +107,9 @@ def homepage(snapshot=None):
                 ratios = [base / us for _, base, us in item["matrix"]]
                 sections.append(f"🧮 **GEMM SYRK**　{len(ratios)} 组模型尺寸相对 `torch.matmul` "
                                 f"加速 **{min(ratios):.2f}×–{max(ratios):.2f}×**。")
-        slower = [(e["title"], dims, base / us) for e in measured
-                  for dims, base, us in e.get("matrix", []) if base and us > base]
-        if slower:
-            detail = "、".join(f"{name} `{dims}` 为 **{ratio:.2f}×**" for name, dims, ratio in slower[:3])
-            sections.append(f"⚠️ **慢于基线**　{detail}。" if len(slower) <= 3 else
-                            f"⚠️ **{len(slower)} 组输入慢于基线**　{detail}。")
-        sections.append("> msprof 取每次调用的内核总耗时中位数。加速比 = 基线 ÷ XPU。")
+        sections.append("> `msprof` 统计每次调用的内核总耗时，表中取中位数。加速比 = 基线耗时 ÷ XPU 耗时。")
         sections.append('<div align="center">\n\n'
-                        f'[📊 **全部 {total} 组输入与 GPU 数据**](docs/performance/kernel-matrix.md)'
+                        '[📊 **完整性能表 · NPU / GPU**](docs/performance/kernel-matrix.md)'
                         '　 ·　 [🧪 **复现实验**](docs/benchmarking.md#同卡配对测量)'
                         '　 ·　 [🔎 **对照代码**](src/xpu_kernels/_profile_baselines.py)\n\n</div>')
     return "\n\n".join(sections)
@@ -123,7 +118,7 @@ def homepage(snapshot=None):
 def kernel_matrix(entries):
     lines = ["# 设备内核实测", "",
              "Ascend 950DT 使用 msprof，NVIDIA L20X 使用 Nsight Compute。表中耗时单位为 μs。"
-             "加速比仅比较同一台 950DT 上的基线与 XPU 实现。小于 1 表示当前实现更慢。",
+             "加速比 = 同一台 950DT 上的基线耗时 ÷ XPU 耗时。",
              "", "[采集与校验](../benchmarking.md#同卡配对测量) · [算子索引](../operators/README.md)"]
     for item in entries:
         if not item.get("matrix"):

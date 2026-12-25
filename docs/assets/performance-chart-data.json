@@ -65,16 +65,6 @@
       "source": "rms_norm-msprof.jsonl"
     },
     {
-      "api": "grouped_matmul_activation_quant",
-      "title": "Grouped MM + GeLU + MXFP8",
-      "shape": "4096×3584 · N=3584 · E=2",
-      "dtype": "MXFP8",
-      "baseline": "CANN",
-      "base_us": 146.037,
-      "xpu_us": 140.4915,
-      "source": "grouped_matmul_activation_quant-model.jsonl"
-    },
-    {
       "api": "mhc_post_backward",
       "title": "mHC Post Backward",
       "shape": "2048×4×6144",
@@ -131,7 +121,6 @@
     "results/benchmarks/rms_norm-msprof.jsonl",
     "results/benchmarks/moe-fixed-capacity-historical.jsonl",
     "results/benchmarks/gemm_syrk-model.jsonl",
-    "results/benchmarks/grouped_matmul_activation_quant-model.jsonl",
     "results/benchmarks/fused_quant_payload-paired.jsonl",
     "results/benchmarks/fused_send_slots-paired.jsonl",
     "results/benchmarks/fused_owner_combine-paired.jsonl",

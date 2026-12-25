@@ -186,6 +186,11 @@ def validate_baseline(entry, records):
         raise ValueError(f"{api}: baseline label disagrees with measured route")
 
 
+def homepage_entries(entries):
+    """Select operators for the README, animation and interactive page."""
+    return [entry for entry in entries if entry.get("homepage", True)]
+
+
 def catalog():
     tree = ast.parse((ROOT / "src/xpu_kernels/__init__.py").read_text(encoding="utf-8"))
     exports, = [ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
@@ -287,7 +292,8 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
             shape_str = "×".join(map(str, entry["shape"]))
             timing = data["timing"]
             winner = data["winner"]
-            summary += f" · `{winner}` · 对照 {entry.get('baseline_label', 'CANN')}"
+            if not measured_only:
+                summary += f" · `{winner}` · 对照 {entry.get('baseline_label', 'CANN')}"
             latency, result = f"{nat_us:.2f} → {opt_us:.2f}", f"{nat_us / opt_us:.2f}×"
             featured_count += int(featured)
         elif "absolute_us" in entry:
@@ -322,9 +328,9 @@ def render_catalog(entries, exports, prefix="docs/operators/", *, measured_only=
                 ratio = f"[**{result}**]({doc}/optimization.md)"
                 if entry.get("matrix"):
                     delta = nat_us - opt_us
-                    change = "节省" if delta >= 0 else "增加"
+                    saving = f" · 单次节省 {delta:.2f} μs" if delta > 0 else ""
                     link = (f"<details><summary>{escape(title)}</summary>{escape(summary)}<br>"
-                            f"{len(entry['matrix'])} 组输入 · 单次{change} {abs(delta):.2f} μs<br>"
+                            f"{len(entry['matrix'])} 组输入{saving}<br>"
                             f'<a href="{doc}/README.md">接口与示例</a></details>')
                 pages = f"[↗]({PAGES_URL}#{api})"
                 rows.append(f"| {link} | {ratio} {pages} | {shape_str} | {nat_us:.2f} → {opt_us:.2f} |")

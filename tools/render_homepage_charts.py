@@ -125,8 +125,9 @@ def chart_data():
                "series": [{"implementation": "native", "label": "原生路径", "color": COLORS["native"]},
                           {"implementation": "optimized", "label": "组合路径", "color": COLORS["optimized"]}],
                "cases": moe_measurements()}]
-    from homepage_catalog import catalog
+    from homepage_catalog import catalog, homepage_entries
     entries, _ = catalog()
+    entries = homepage_entries(entries)
     featured = featured_chart(entries)
     if featured:
         charts.append(featured)
@@ -184,8 +185,7 @@ def plot_speedups(plt, points):
     fig.text(.96, .164, "基线耗时 (μs)   /   双对数刻度", ha="right", color=muted, fontsize=12)
     fig.add_artist(Rectangle((0, 0), 1, .132, transform=fig.transFigure, color="#10243C"))
     shifts = {"engram_mhc": (-15, 0), "engram_mhc_backward": (-15, 6),
-              "gemm_syrk": (-14, -17), "muon_gram_ns": (-15, 12),
-              "grouped_matmul_activation_quant": (14, 9)}
+              "gemm_syrk": (-14, -17), "muon_gram_ns": (-15, 12)}
     labels = []
     for p, ratio in zip(points, ratios):
         x = p["base_us"]

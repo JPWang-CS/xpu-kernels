@@ -5,7 +5,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from homepage_catalog import catalog, fixed_case_latency, render_catalog, select_best
+from homepage_catalog import catalog, homepage_entries, fixed_case_latency, render_catalog, select_best
 from render_native_comparisons import BEGIN, END, homepage
 from render_homepage_charts import featured_chart, speedup_map
 
@@ -22,6 +22,11 @@ class HomepageGenerationTests(unittest.TestCase):
         for entry in entries:
             api = entry["api"]
             measured = "result" in entry or "absolute_us" in entry
+            if not entry.get("homepage", True):
+                self.assertNotIn(api, block)
+                self.assertIn(f"[`{api}`]", index)
+                self.assertIn(entry["source"], matrix)
+                continue
             self.assertEqual(block.count(f"/{api}/README.md"), int(measured))
             self.assertEqual(block.count(f"/{api}/optimization.md"), int(measured))
             self.assertIn(f"[`{api}`]", index)
@@ -51,11 +56,12 @@ class HomepageGenerationTests(unittest.TestCase):
             native, winner = panel["latency_us"]
             self.assertIn(f"{native:.2f} → {winner:.2f}", block)
 
-    def test_pages_matches_every_measured_pair(self):
+    def test_pages_matches_all_inputs_for_displayed_operators(self):
         import json
         from render_homepage_performance import benchmarks_json
         entries, _ = catalog()
         data = json.loads(benchmarks_json(entries))
+        entries = homepage_entries(entries)
         saved = json.loads((ROOT / "docs/benchmarks.json").read_text(encoding="utf-8"))
         self.assertEqual(saved, data)
         ops = {op["api"]: op for op in data["operators"]}
@@ -75,6 +81,7 @@ class HomepageGenerationTests(unittest.TestCase):
 
     def test_speedup_map_uses_representative_pairs(self):
         entries, _ = catalog()
+        entries = homepage_entries(entries)
         points = speedup_map(entries)
         self.assertIn("benchmark-speedups.gif", homepage())
         self.assertEqual([p["base_us"] for p in points], sorted(p["base_us"] for p in points))
@@ -94,7 +101,7 @@ class HomepageGenerationTests(unittest.TestCase):
         self.assertNotIn("任务数", block)
         native, composed = block.split("对比单算子拼接", 1)
         header = "| 算子 | 加速比 | 典型输入 | 基线 → XPU（μs） |"
-        measured = [entry for entry in entries if "result" in entry]
+        measured = [entry for entry in homepage_entries(entries) if "result" in entry]
         groups = (
             (native, [e for e in measured if e.get("baseline_label") != "单算子拼接"]),
             (composed, [e for e in measured if e.get("baseline_label") == "单算子拼接"]),
@@ -219,7 +226,11 @@ class WinnerTests(unittest.TestCase):
         result = select_best(self.entry, self.rows)
         self.assertEqual(result["latency_us"], [2, 5])
         entry = dict(self.entry, summary="demo", result=result)
-        self.assertIn("0.40×", homepage(([entry], ["demo"])))
+        entry["matrix"] = [("test", 2, 5)]
+        block = homepage(([entry], ["demo"]))
+        self.assertIn("0.40×", block)
+        self.assertNotIn("慢于基线", block)
+        self.assertNotIn("单次增加", block)
 
     def test_one_api_publishes_only_the_winning_variant(self):
         entry = dict(self.entry, title="Demo", summary="sample", featured=True,

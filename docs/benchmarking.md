@@ -112,7 +112,8 @@ benchmark JSONL 保存原始采样和环境信息，目录及字段说明见[记
 - 对于 PyTorch 对照，设置 `baseline: torch`，在 `baseline_label` 和 `comparison` 中说明对照实现和适用范围。提供同批 `*-paired.jsonl`。
 - 按实现合并该输入的全部重复样本，首页仅使用 msprof 逐次内核耗时（微秒），另列 NCU 数据。每个实现的轮数和样本数须匹配。在本库候选中取中位数最低的实现，平局按清单顺序。基线独立列出，保留低于 1 的加速比。其他输入和其他后端保留在算子详情页。
 - 首页动图按基线耗时从低到高轮播每个算子的代表输入。横轴为基线内核耗时（μs），纵轴为基线耗时除以本库耗时，两轴均取对数刻度。只有绝对耗时的记录保留在表格中。每个参与对照的算子填写 `title`，最多两项配置 `featured: true` 生成补充柱状图。优先挑选能说明不同优化方法的代表算子。首页图与表使用同一次筛选规则，各面板独立刻度。详情页沿用完整多形状图。
-- [交互性能页](https://jpwang-cs.github.io/xpu-kernels/)（`docs/index.html`）不在页面内复制测量值，运行时读取同目录下的 `docs/benchmarks.json`。`tools/render_homepage_performance.py` 直接从 `catalog()` 同步导出全部有基线对照的算子及其 `matrix` 所有输入行、代表 `shape`、精度、基线标签、API 名与标题（自动排除无对照记录），同时在首页动图下方与对照表各行生成直达 `#<api>` 的深链。
+- README、动图和[交互性能页](https://jpwang-cs.github.io/xpu-kernels/)共用 `tools/operator_catalog.json`。新增算子通过实测校验后默认展示。设置 `"homepage": false` 可从三处撤下该算子，算子索引和完整性能表仍保留它的记录。
+- `tools/render_homepage_performance.py` 将入选算子的全部对照输入写入 `docs/benchmarks.json`。交互页按 `#<api>` 定位算子，默认显示代表输入。
 
 推送到 `main` 后，[Benchmarks 工作流](../.github/workflows/benchmarks.yml) 自动校验并更新图表、算子表和页面数据，提交有变化的生成文件，再将 `index.html` 和 `benchmarks.json` 部署到 GitHub Pages。也可以在 Actions 中手动运行。
 

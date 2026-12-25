@@ -1,6 +1,6 @@
 # 设备内核实测
 
-Ascend 950DT 使用 msprof，NVIDIA L20X 使用 Nsight Compute。表中耗时单位为 μs。加速比仅比较同一台 950DT 上的基线与 XPU 实现。小于 1 表示当前实现更慢。
+Ascend 950DT 使用 msprof，NVIDIA L20X 使用 Nsight Compute。表中耗时单位为 μs。加速比 = 同一台 950DT 上的基线耗时 ÷ XPU 耗时。
 
 [采集与校验](../benchmarking.md#同卡配对测量) · [算子索引](../operators/README.md)
 

@@ -2,13 +2,13 @@
 import argparse
 import json
 from pathlib import Path
-from homepage_catalog import catalog, input_dtype, render_catalog
+from homepage_catalog import catalog, homepage_entries, input_dtype, render_catalog
 from render_native_comparisons import BEGIN, END, PAGES_URL, REPO_URL, homepage, kernel_matrix
 
 
 def benchmarks_json(entries):
     operators = []
-    for item in entries:
+    for item in homepage_entries(entries):
         if "result" not in item:
             continue
         rows = [

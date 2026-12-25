@@ -183,27 +183,6 @@
       ]
     },
     {
-      "api": "grouped_matmul_activation_quant",
-      "title": "Grouped MM + GeLU + MXFP8",
-      "summary": "分组矩阵乘、GeLU 与 MX 量化",
-      "dtype": "MXFP8",
-      "baseline": "CANN",
-      "shape": "4096×3584 · N=3584 · E=2",
-      "featured": false,
-      "rows": [
-        {
-          "shape": "4096×3584 · N=3584 · E=2",
-          "base_us": 146.037,
-          "xpu_us": 140.4915
-        },
-        {
-          "shape": "4096×7168 · N=4608 · E=2",
-          "base_us": 338.9575,
-          "xpu_us": 371.05
-        }
-      ]
-    },
-    {
       "api": "fused_quant_payload",
       "title": "Quant Payload",
       "summary": "量化与通信打包",
